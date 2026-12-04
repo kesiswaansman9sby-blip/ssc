@@ -6,7 +6,7 @@
     <title>Smart School CMS</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     
@@ -74,6 +74,15 @@
         .mode-pill-btn { border-radius: 12px; font-weight: 600; padding: 10px 16px; border: 1px solid #e5e7eb; background: #fff; color: #4b5563; transition: 0.2s; }
         .mode-pill-btn.active { background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%); color: #fff; border-color: transparent; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); }
         .swal2-html-container { margin: 1em 0 0 0 !important; }
+
+        /* Mode Display Google TV / Smart TV (Absensi Sholat) */
+        .tv-tap-zone { border: 2px dashed #93c5fd; background: linear-gradient(180deg, #f8fbff 0%, #eff6ff 100%); border-radius: 20px; padding: 2rem 1.5rem; transition: all 0.25s ease; }
+        .tv-tap-zone.reading { border-color: #2563eb; background: #dbeafe; box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.12); }
+        .tv-student-card { border-radius: 20px; padding: 1.75rem; animation: popIn 0.28s ease-out; }
+        .tv-student-name { font-size: clamp(1.75rem, 3.6vw, 2.75rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.5px; }
+        .tv-pulse-dot { width: 12px; height: 12px; border-radius: 50%; background: #10b981; display: inline-block; animation: pulseDot 1.6s infinite; }
+        @keyframes pulseDot { 0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.55); } 70% { box-shadow: 0 0 0 10px rgba(16,185,129,0); } 100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); } }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
 
         @media (max-width: 768px) {
             .app-wrapper { padding: 0.5rem; gap: 0.5rem; }
@@ -215,6 +224,15 @@ let perpusScanState = {
     cameraOn: false,
     lockedSiswa: null
 };
+let sholatDisplayState = {
+    tvMode: true,      // Default true: tanpa keyboard virtual & auto-baca tanpa tekan Enter di Google TV
+    buffer: '',
+    timer: null,
+    clearTimer: null,
+    isProcessing: false,
+    listenerAttached: false,
+    recentScans: []
+};
 
 const startLoading = (text = "Memproses...") => {
     document.getElementById('loadingText').innerText = text;
@@ -233,6 +251,34 @@ function escapeHtml(str) {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
+}
+
+function playScanSound(status = 'success') {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        if (status === 'success') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, ctx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(1174, ctx.currentTime + 0.12);
+            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.26);
+        } else {
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(360, ctx.currentTime);
+            gain.gain.setValueAtTime(0.15, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.24);
+        }
+    } catch (e) {}
 }
 
 function toggleSidebar() { document.getElementById('sidebarMenu').classList.toggle('collapsed'); }
@@ -268,12 +314,14 @@ function checkLoginState() {
             document.getElementById('avatarInitial').innerText = currentUser.nama.charAt(0).toUpperCase();
             renderMenu();
             if (currentUser.role === 'Display Masjid') {
+                sholatDisplayState.tvMode = true;
                 loadView('sholat_dash');
                 document.getElementById('sidebarMenu').classList.add('collapsed');
             } else {
                 loadView('dashboard');
             }
         } else {
+            detachSholatTvListener();
             document.getElementById('loginView').style.display = 'flex';
             document.getElementById('appView').style.display = 'none';
         }
@@ -300,6 +348,7 @@ function handleLogout() {
     Swal.fire({ title: 'Yakin ingin keluar?', icon: 'question', showCancelButton: true, confirmButtonText: 'Ya, Keluar' }).then((result) => {
         if (result.isConfirmed) {
             stopCameraScanner();
+            detachSholatTvListener();
             localStorage.removeItem('smartSchoolUser');
             document.getElementById('sidebarMenu').classList.remove('collapsed');
             checkLoginState(); 
@@ -387,6 +436,7 @@ function getDefaultReturnDate(days = 7) {
 function loadView(viewId, collapseId = null) {
     currentView = viewId;
     if (viewId !== 'perpus_scan') stopCameraScanner();
+    if (viewId !== 'sholat_dash') detachSholatTvListener();
     if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
 
     document.querySelectorAll('.sidebar .nav-link').forEach(el => el.classList.remove('active'));
@@ -507,7 +557,7 @@ function loadView(viewId, collapseId = null) {
     else if (viewId === 'uks_pelayanan') { title.innerText = "Pelayanan UKS"; renderGenericTable('Uks_Pelayanan', ['nis', 'nama', 'kelas', 'keluhan', 'penanganan', 'tgl'], 'Log Kunjungan Pasien'); }
     else if (viewId === 'uks_kesehatan') { title.innerText = "Data Kesehatan Siswa"; renderGenericTable('Uks_Kesehatan', ['nis', 'nama', 'kelas', 'tinggi_badan', 'berat_badan', 'riwayat_penyakit', 'golongan_darah'], 'Rekam Medis'); }
     else if (viewId === 'uks_inventaris') { title.innerText = "Inventaris & Obat UKS"; renderGenericTable('Uks_Obat', ['nama_obat', 'stok', 'keterangan'], 'Stok Obat-obatan'); }
-    else if (viewId === 'sholat_dash') { title.innerText = "Scanner Absensi Sholat"; renderScannerUI('sholat', 'TAP KARTU/RFID SEKARANG', 'fa-wifi'); }
+    else if (viewId === 'sholat_dash') { title.innerText = "Display Absensi Sholat"; renderScannerUI('sholat', 'TEMPELKAN KARTU RFID / SMART CARD', 'fa-wifi'); }
     else if (viewId === 'sholat_jadwal') { title.innerText = "Jadwal & Sesi Sholat"; renderGenericTable('Sholat_Jadwal', ['nama_sesi', 'jam_mulai', 'jam_selesai', 'kelas_target', 'nama_imam'], 'Sesi Terdaftar'); }
     else if (viewId === 'sholat_izin') { 
         if(currentUser.role === 'Siswa' && currentUser.jk && currentUser.jk !== 'Perempuan') {
@@ -1424,7 +1474,6 @@ function renderGenericTable(sheetName, columns, title) {
         <input type="file" id="importExcelFile" accept=".xlsx, .xls" style="display:none;" onchange="importDataExcel(event, '${sheetName}')">
     ` : '';
 
-    // Quick Scan Bar khusus halaman Tujuan Kunjungan (untuk Admin Perpus / Super Admin)
     let quickKunjunganBar = (currentUser.role !== 'Siswa' && sheetName === 'Perpus_Kunjungan') ? `
         <div class="inner-card mb-4 shadow-sm border-start border-primary border-4">
             <h6 class="fw-bold text-dark mb-3"><i class="fa-solid fa-id-card-clip text-primary me-2"></i>Catat Kunjungan Cepat (Scan Kartu Pelajar / NIS / UID)</h6>
@@ -1450,7 +1499,6 @@ function renderGenericTable(sheetName, columns, title) {
         </div>
     ` : '';
 
-    // Info Banner khusus halaman Kelola Dispensasi
     let dispensasiInfoBar = (sheetName === 'Izin_Dispensasi') ? `
         <div class="alert alert-primary border-0 shadow-sm rounded-4 mb-4 d-flex align-items-start gap-3">
             <div class="bg-primary text-white rounded-3 p-2 mt-1"><i class="fa-solid fa-shield-halved"></i></div>
@@ -1603,7 +1651,6 @@ window.previewRowByIndex = function(idx, sheetName) {
 
     let htmlContent = '<div class="text-start" style="font-size: 0.92rem;">';
 
-    // Banner khusus jika data Izin Pulang milik siswa berstatus Dispensasi Aktif
     if (sheetName === 'Izin_Pulang' && data._has_dispensasi && data._dispensasi_info) {
         const di = data._dispensasi_info;
         const periode = (di.tgl_mulai || di.tgl_selesai) ? `${di.tgl_mulai || '-'} s/d ${di.tgl_selesai || 'Seterusnya'}` : 'Berlaku Aktif';
@@ -1615,7 +1662,6 @@ window.previewRowByIndex = function(idx, sheetName) {
             </div>`;
     }
 
-    // Jika Katalog Buku, tampilkan Barcode Batang + Ringkasan Stok & Daftar Peminjam Aktif
     if (sheetName === 'Perpus_Buku') {
         const total = parseInt(data.jumlah_buku, 10) || 0;
         const dipinjam = data._sedang_dipinjam || 0;
@@ -1758,7 +1804,7 @@ function renderSiswaDashboard() {
 }
 
 // -------------------------------------------------------------
-// PENGATURAN LOGO & SCANNER SHOLAT (RFID)
+// PENGATURAN LOGO & MODE DISPLAY ABSENSI SHOLAT (GOOGLE TV READY)
 // -------------------------------------------------------------
 function handleUploadLogo() {
     const fileInput = document.getElementById('logoInput');
@@ -1780,11 +1826,224 @@ function handleUploadLogo() {
     }; reader.readAsDataURL(fileInput.files[0]);
 }
 
+function attachSholatTvListener() {
+    if (!sholatDisplayState.listenerAttached) {
+        window.addEventListener('keydown', handleSholatTvKeydown, true);
+        sholatDisplayState.listenerAttached = true;
+    }
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+    }
+}
+
+function detachSholatTvListener() {
+    if (sholatDisplayState.listenerAttached) {
+        window.removeEventListener('keydown', handleSholatTvKeydown, true);
+        sholatDisplayState.listenerAttached = false;
+    }
+    clearTimeout(sholatDisplayState.timer);
+    clearTimeout(sholatDisplayState.clearTimer);
+    sholatDisplayState.buffer = '';
+    sholatDisplayState.isProcessing = false;
+}
+
+function handleSholatTvKeydown(e) {
+    if (currentView !== 'sholat_dash' || !sholatDisplayState.tvMode) return;
+    if (Swal.isVisible() || document.querySelector('.modal.show')) return;
+
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.ctrlKey || e.altKey || e.metaKey) return;
+
+    const tapZone = document.getElementById('tvTapZone');
+    const pill = document.getElementById('tvStatusPill');
+
+    // Jika reader mengirim Enter / Tab di akhir bacaan
+    if (e.key === 'Enter' || e.key === 'Tab') {
+        const code = sholatDisplayState.buffer.trim();
+        if (code.length > 0) {
+            e.preventDefault();
+            e.stopPropagation();
+            clearTimeout(sholatDisplayState.timer);
+            sholatDisplayState.buffer = '';
+            if (tapZone) tapZone.classList.remove('reading');
+            submitSholatTap(code);
+        }
+        return;
+    }
+
+    // Tangkap karakter RFID yang masuk dari USB Reader tanpa membuka keyboard TV
+    if (e.key && e.key.length === 1) {
+        e.preventDefault();
+        sholatDisplayState.buffer += e.key;
+
+        if (tapZone) tapZone.classList.add('reading');
+        if (pill) {
+            pill.className = 'badge bg-primary text-white px-3 py-2 rounded-pill';
+            pill.innerHTML = `<i class="fa-solid fa-spinner fa-spin me-1"></i> Membaca kartu...`;
+        }
+
+        clearTimeout(sholatDisplayState.timer);
+        sholatDisplayState.timer = setTimeout(() => {
+            const finalCode = sholatDisplayState.buffer.trim();
+            sholatDisplayState.buffer = '';
+            if (tapZone) tapZone.classList.remove('reading');
+            if (finalCode.length >= 4) {
+                submitSholatTap(finalCode);
+            } else {
+                resetTvStatusPill();
+            }
+        }, 320);
+    }
+}
+
+function resetTvStatusPill() {
+    const pill = document.getElementById('tvStatusPill');
+    if (pill) {
+        pill.className = 'badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 rounded-pill';
+        pill.innerHTML = `<span class="tv-pulse-dot me-2"></span>Siap Tap Kartu (Tanpa Keyboard & Tanpa Enter)`;
+    }
+}
+
+function toggleSholatTvMode() {
+    sholatDisplayState.tvMode = !sholatDisplayState.tvMode;
+    renderScannerUI('sholat', 'TEMPELKAN KARTU RFID / SMART CARD', 'fa-wifi');
+}
+
+function toggleDisplayFullscreen() {
+    try {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen();
+        } else {
+            document.exitFullscreen();
+        }
+    } catch (e) {}
+}
+
+function openManualNisSholat() {
+    Swal.fire({
+        title: 'Input Manual NIS / UID',
+        input: 'text',
+        inputPlaceholder: 'Ketik NIS siswa...',
+        showCancelButton: true,
+        confirmButtonText: '<i class="fa-solid fa-check me-1"></i> Absen Sekarang',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#2563eb',
+        inputValidator: (val) => !val || !val.trim() ? 'Masukkan NIS terlebih dahulu!' : null
+    }).then(res => {
+        if (res.isConfirmed && res.value) {
+            submitSholatTap(res.value.trim());
+        }
+        if (sholatDisplayState.tvMode && document.activeElement) {
+            document.activeElement.blur();
+        }
+    });
+}
+
+function renderRecentSholatList() {
+    const box = document.getElementById('tvRecentList');
+    if (!box) return;
+    if (sholatDisplayState.recentScans.length === 0) {
+        box.innerHTML = `<div class="text-muted small text-center py-2">Belum ada absen pada sesi tampilan ini.</div>`;
+        return;
+    }
+    box.innerHTML = sholatDisplayState.recentScans.map(item => `
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom small">
+            <div>
+                <span class="badge ${item.type === 'success' ? 'bg-success' : 'bg-info'} me-2">${item.type === 'success' ? 'HADIR' : 'SUDAH'}</span>
+                <strong class="text-dark">${escapeHtml(item.nama)}</strong>
+                <span class="text-muted ms-1">(${escapeHtml(item.kelas)})</span>
+            </div>
+            <span class="text-muted fw-semibold">${escapeHtml(item.jam)}</span>
+        </div>
+    `).join('');
+}
+
 function renderScannerUI(scanType, subtitle, icon) {
-    let topHtml = scanType === 'sholat' ? `<div class="row mb-4"><div class="col-12"><div class="alert alert-light border shadow-sm text-start d-flex flex-column flex-md-row justify-content-between align-items-md-center p-4" style="border-radius: 16px;"><div class="mb-3 mb-md-0"><div class="fw-bold text-dark" style="font-size: 1.1rem;"><i class="fa-regular fa-calendar-check text-primary me-2"></i><span id="liveDate">Memuat Tanggal...</span></div><div class="text-primary fw-bold fs-4 mt-1"><i class="fa-regular fa-clock me-2"></i><span id="liveClock">--:--:--</span></div></div><div class="text-md-end border-md-start ps-md-4"><div class="fw-bold text-dark fs-5"><span id="activeSessionName">Memuat Sesi...</span></div><div class="text-muted mt-1"><i class="fa-solid fa-user-tie text-primary me-2"></i>Imam: <span id="activeImam">-</span></div></div></div></div></div>` : '';
-    document.getElementById('mainContent').innerHTML = `<div class="row justify-content-center h-100 align-items-center"><div class="col-md-7">${topHtml}<div class="inner-card text-center py-5 shadow-sm border-0"><h4 class="mb-3 fw-bold text-dark"><i class="fa-solid ${icon} text-primary fa-2x mb-3 d-block"></i> ${subtitle}</h4><p class="text-muted mb-4">Pastikan kursor berada pada kotak di bawah sebelum tap kartu.</p><div class="px-md-5"><input type="text" id="inputScan" class="form-control scan-input shadow-sm bg-light" placeholder="Waiting input..." autofocus autocomplete="off" onkeyup="handleScanTap(event, '${scanType}')"></div><div id="scanResult" class="alert alert-secondary mt-4 mx-md-5 fw-bold" style="display:none; border-radius: 12px;"></div></div></div></div>`;
-    setTimeout(() => { let i = document.getElementById('inputScan'); if(i) i.focus(); }, 500);
-    if(scanType === 'sholat') {
+    if (scanType === 'sholat') {
+        const isTv = sholatDisplayState.tvMode;
+        const isDisplayRole = currentUser && currentUser.role === 'Display Masjid';
+
+        const modeToggleBtn = !isDisplayRole ? `
+            <button class="btn btn-sm ${isTv ? 'btn-primary' : 'btn-outline-primary'} rounded-pill px-3" onclick="toggleSholatTvMode()" title="Beralih antara Mode Google TV (tanpa keyboard) dan Mode Input PC">
+                <i class="fa-solid ${isTv ? 'fa-tv' : 'fa-keyboard'} me-1"></i> ${isTv ? 'Mode Google TV: Aktif' : 'Mode Input PC'}
+            </button>
+        ` : '';
+
+        const inputSectionHtml = isTv ? `
+            <div id="tvTapZone" class="tv-tap-zone my-3">
+                <div class="mb-2">
+                    <span id="tvStatusPill" class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 px-3 py-2 rounded-pill">
+                        <span class="tv-pulse-dot me-2"></span>Siap Tap Kartu (Tanpa Keyboard & Tanpa Enter)
+                    </span>
+                </div>
+                <i class="fa-solid ${icon} text-primary fa-3x my-3 d-block"></i>
+                <h3 class="fw-bold text-dark mb-1">${subtitle}</h3>
+                <p class="text-muted mb-0">Tempelkan kartu pada RFID Reader — nama siswa akan langsung tampil otomatis di layar.</p>
+            </div>
+        ` : `
+            <div class="py-3">
+                <h4 class="mb-3 fw-bold text-dark"><i class="fa-solid ${icon} text-primary fa-2x mb-3 d-block"></i> ${subtitle}</h4>
+                <p class="text-muted mb-3">Mode Input PC: pastikan kursor berada di kotak lalu tap kartu atau tekan Enter.</p>
+                <div class="px-md-5">
+                    <input type="text" id="inputScan" class="form-control scan-input shadow-sm bg-light" placeholder="Waiting input..." autofocus autocomplete="off" onkeyup="handleScanTap(event, '${scanType}')">
+                </div>
+            </div>
+        `;
+
+        document.getElementById('mainContent').innerHTML = `
+            <div class="row justify-content-center">
+                <div class="col-xl-9 col-lg-10">
+                    <!-- HEADER TANGGAL, JAM, SESI & TOMBOL KONTROL TV -->
+                    <div class="alert alert-light border shadow-sm text-start d-flex flex-column flex-md-row justify-content-between align-items-md-center p-4 mb-4" style="border-radius: 18px;">
+                        <div class="mb-3 mb-md-0">
+                            <div class="fw-bold text-dark" style="font-size: 1.15rem;"><i class="fa-regular fa-calendar-check text-primary me-2"></i><span id="liveDate">Memuat Tanggal...</span></div>
+                            <div class="text-primary fw-bold fs-2 mt-1" style="line-height:1.1;"><i class="fa-regular fa-clock me-2"></i><span id="liveClock">--:--:--</span></div>
+                        </div>
+                        <div class="text-md-end border-md-start ps-md-4">
+                            <div class="fw-bold text-dark fs-5"><span id="activeSessionName">Memuat Sesi...</span></div>
+                            <div class="text-muted mt-1"><i class="fa-solid fa-user-tie text-primary me-2"></i>Imam: <span id="activeImam">-</span></div>
+                            <div class="mt-2 d-flex flex-wrap gap-2 justify-content-md-end">
+                                ${modeToggleBtn}
+                                <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" onclick="openManualNisSholat()" title="Fallback jika kartu tertinggal">
+                                    <i class="fa-solid fa-keyboard me-1"></i> Input Manual NIS
+                                </button>
+                                <button class="btn btn-sm btn-outline-dark rounded-pill px-3" onclick="toggleDisplayFullscreen()" title="Layar Penuh untuk TV">
+                                    <i class="fa-solid fa-expand me-1"></i> Fullscreen
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- PANEL HASIL ABSEN BESAR (NAMA SISWA LANGSUNG TAMPIL) -->
+                    <div id="scanResult" class="mb-4" style="display:none;"></div>
+
+                    <!-- ZONA TAP KARTU -->
+                    <div class="inner-card text-center shadow-sm border-0 mb-4">
+                        ${inputSectionHtml}
+                    </div>
+
+                    <!-- RIWAYAT TERBARU DI LAYAR -->
+                    <div class="inner-card shadow-sm border-0">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-clock-rotate-left text-primary me-2"></i>Absensi Terbaru</h6>
+                            <span class="badge bg-light text-muted border">5 Terakhir</span>
+                        </div>
+                        <div id="tvRecentList"></div>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        renderRecentSholatList();
+
+        if (isTv) {
+            attachSholatTvListener();
+        } else {
+            detachSholatTvListener();
+            setTimeout(() => { let i = document.getElementById('inputScan'); if(i) i.focus(); }, 300);
+        }
+
         const update = () => {
             const d = new Date();
             const dateEl = document.getElementById('liveDate');
@@ -1801,12 +2060,111 @@ function renderScannerUI(scanType, subtitle, icon) {
             }
         };
         panggilBackend('getAllData', { sheetName: 'Sholat_Jadwal' }).then(res => { if(res.success) sholatSchedules = res.data; update(); clockInterval = setInterval(update, 1000); });
+        return;
     }
+
+    document.getElementById('mainContent').innerHTML = `<div class="row justify-content-center h-100 align-items-center"><div class="col-md-7"><div class="inner-card text-center py-5 shadow-sm border-0"><h4 class="mb-3 fw-bold text-dark"><i class="fa-solid ${icon} text-primary fa-2x mb-3 d-block"></i> ${subtitle}</h4><p class="text-muted mb-4">Pastikan kursor berada pada kotak di bawah sebelum tap kartu.</p><div class="px-md-5"><input type="text" id="inputScan" class="form-control scan-input shadow-sm bg-light" placeholder="Waiting input..." autofocus autocomplete="off" onkeyup="handleScanTap(event, '${scanType}')"></div><div id="scanResult" class="alert alert-secondary mt-4 mx-md-5 fw-bold" style="display:none; border-radius: 12px;"></div></div></div></div>`;
+    setTimeout(() => { let i = document.getElementById('inputScan'); if(i) i.focus(); }, 500);
+}
+
+function submitSholatTap(rfidCode) {
+    const rfid = String(rfidCode || '').trim();
+    if (!rfid || sholatDisplayState.isProcessing) return;
+
+    sholatDisplayState.isProcessing = true;
+    const rBox = document.getElementById('scanResult');
+    if (rBox) {
+        rBox.style.display = 'block';
+        rBox.innerHTML = `
+            <div class="inner-card tv-student-card border-start border-warning border-5 shadow-sm text-center">
+                <div class="spinner-border text-primary mb-2" role="status"></div>
+                <div class="fw-bold text-dark fs-5">Memverifikasi Kartu...</div>
+            </div>`;
+    }
+
+    const inputPc = document.getElementById('inputScan');
+    if (inputPc) { inputPc.value = ''; inputPc.disabled = true; }
+
+    panggilBackend('processTapKartu', { tapId: rfid, type: 'sholat' }).then(res => {
+        sholatDisplayState.isProcessing = false;
+        resetTvStatusPill();
+        if (inputPc) { inputPc.disabled = false; inputPc.focus(); }
+
+        const jamTap = new Date().toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+
+        if (res.success) {
+            playScanSound('success');
+            const sw = res.data || {};
+            const sesiName = res.sesi || 'Absensi Sholat';
+            sholatDisplayState.recentScans.unshift({ type: 'success', nama: sw.nama || res.message, kelas: sw.kelas || '-', jam: jamTap });
+            if (sholatDisplayState.recentScans.length > 5) sholatDisplayState.recentScans.pop();
+            renderRecentSholatList();
+
+            if (rBox) {
+                rBox.style.display = 'block';
+                rBox.innerHTML = `
+                    <div class="inner-card tv-student-card bg-success bg-opacity-10 border border-success border-2 shadow-sm text-center">
+                        <div class="badge bg-success px-3 py-2 rounded-pill mb-2 fs-6"><i class="fa-solid fa-circle-check me-2"></i>ABSENSI BERHASIL</div>
+                        <div class="tv-student-name text-dark">${escapeHtml(sw.nama || res.message)}</div>
+                        <div class="fs-4 fw-semibold text-success mt-1">Kelas ${escapeHtml(sw.kelas || '-')} • NIS ${escapeHtml(sw.nis || '-')}</div>
+                        <div class="text-muted mt-2 fw-medium">Sesi: <b>${escapeHtml(sesiName)}</b> • Pukul <b>${escapeHtml(jamTap)}</b></div>
+                    </div>`;
+            }
+        } else if (res.isDuplicate) {
+            playScanSound('warn');
+            const sw = res.data || {};
+            const sesiName = res.sesi || 'Sesi Hari Ini';
+            sholatDisplayState.recentScans.unshift({ type: 'dup', nama: sw.nama || res.message, kelas: sw.kelas || '-', jam: jamTap });
+            if (sholatDisplayState.recentScans.length > 5) sholatDisplayState.recentScans.pop();
+            renderRecentSholatList();
+
+            if (rBox) {
+                rBox.style.display = 'block';
+                rBox.innerHTML = `
+                    <div class="inner-card tv-student-card bg-info bg-opacity-10 border border-info border-2 shadow-sm text-center">
+                        <div class="badge bg-info text-dark px-3 py-2 rounded-pill mb-2 fs-6"><i class="fa-solid fa-circle-info me-2"></i>SUDAH ABSEN HARI INI</div>
+                        <div class="tv-student-name text-dark">${escapeHtml(sw.nama || res.message)}</div>
+                        <div class="fs-4 fw-semibold text-primary mt-1">Kelas ${escapeHtml(sw.kelas || '-')} • NIS ${escapeHtml(sw.nis || '-')}</div>
+                        <div class="text-muted mt-2 fw-medium">Tercatat pada sesi <b>${escapeHtml(sesiName)}</b></div>
+                    </div>`;
+            }
+        } else {
+            playScanSound('error');
+            if (rBox) {
+                rBox.style.display = 'block';
+                rBox.innerHTML = `
+                    <div class="inner-card tv-student-card bg-danger bg-opacity-10 border border-danger border-2 shadow-sm text-center">
+                        <div class="badge bg-danger px-3 py-2 rounded-pill mb-2 fs-6"><i class="fa-solid fa-circle-xmark me-2"></i>KARTU TIDAK TERDAFTAR</div>
+                        <div class="fs-4 fw-bold text-danger mt-1">${escapeHtml(res.message)}</div>
+                        <div class="text-muted small mt-1">Kode terbaca: ${escapeHtml(rfid)}</div>
+                    </div>`;
+            }
+        }
+    }).catch(() => {
+        sholatDisplayState.isProcessing = false;
+        resetTvStatusPill();
+        if (inputPc) { inputPc.disabled = false; inputPc.focus(); }
+        playScanSound('error');
+        if (rBox) {
+            rBox.style.display = 'block';
+            rBox.innerHTML = `
+                <div class="inner-card tv-student-card bg-danger bg-opacity-10 border border-danger border-2 shadow-sm text-center">
+                    <div class="fs-5 fw-bold text-danger"><i class="fa-solid fa-wifi me-2"></i>Koneksi ke server terganggu. Silakan tap ulang kartu.</div>
+                </div>`;
+        }
+    });
 }
 
 function handleScanTap(e, type) {
     if (e.key === 'Enter') {
-        e.preventDefault(); const i = document.getElementById('inputScan'); const rfid = i.value.trim(); if(rfid === "") return;
+        e.preventDefault();
+        const i = document.getElementById('inputScan');
+        const rfid = i.value.trim();
+        if (rfid === "") return;
+        if (type === 'sholat') {
+            submitSholatTap(rfid);
+            return;
+        }
         i.value = ''; i.disabled = true;
         const rBox = document.getElementById('scanResult');
         rBox.className = "alert alert-warning mt-4 mx-md-5 fw-bold border-0";
@@ -1845,7 +2203,6 @@ function openModal(sheetName, colsStr, data = null) {
     const plus7Str = getDefaultReturnDate(7);
     let formHtml = '';
 
-    // Notifikasi otomatis saat Admin mengedit/memverifikasi Izin Pulang siswa berstatus Dispensasi
     if (sheetName === 'Izin_Pulang' && data && data._has_dispensasi && data._dispensasi_info && currentUser.role !== 'Siswa') {
         const di = data._dispensasi_info;
         formHtml += `
