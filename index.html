@@ -11,7 +11,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- Library SweetAlert, Scanner Kamera, SheetJS (Excel), JsBarcode (Barcode Batang), & Supabase JS v2 -->
+    <!-- Library SweetAlert, Scanner Kamera, SheetJS (Excel/CSV), JsBarcode (Barcode Batang), & Supabase JS v2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script src="https://unpkg.com/html5-qrcode"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -64,9 +64,13 @@
         .dashboard-compact .inner-card { padding: 0.78rem 0.95rem; }
         .dashboard-compact .stat-value { font-size: 1.42rem; }
 
-        .filter-toolbar { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.48rem 0.68rem; margin-bottom: 0.5rem; flex-shrink: 0; }
+        .filter-toolbar { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 0.48rem 0.68rem; margin-bottom: 0.45rem; flex-shrink: 0; }
         .filter-toolbar .form-label { font-size: 0.7rem; margin-bottom: 2px !important; }
         .compact-info-strip { flex-shrink: 0; margin-bottom: 0 !important; padding: 0.48rem 0.75rem !important; border-radius: 12px !important; }
+
+        /* Baris Aksi Massal (muncul otomatis saat ada item yang ditandai) */
+        .bulk-action-bar { flex-shrink: 0; display: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 0.42rem 0.7rem; margin-bottom: 0.45rem; font-size: 0.78rem; color: #991b1b; }
+        .bulk-action-bar.show { display: flex; }
 
         .form-control:not(.form-control-lg):not(.form-control-sm):not(.scan-input),
         .form-select:not(.form-select-lg):not(.form-select-sm) { font-size: 0.85rem; }
@@ -96,7 +100,9 @@
         .table-compact tbody tr:hover { transform: none !important; box-shadow: none !important; }
         .table-compact td { border: none !important; border-bottom: 1px solid #eef2f6 !important; border-radius: 0 !important; padding: 5.5px 9px !important; font-size: 0.78rem !important; white-space: nowrap; background-color: #ffffff; }
         .table-compact tbody tr:nth-child(even) td { background-color: #f9fbff; }
+        .table-compact tbody tr.row-selected td { background-color: #fef2f2 !important; }
         .table-compact tbody tr:hover td { background-color: #eff6ff !important; }
+        .table-compact tbody tr.row-selected:hover td { background-color: #fee2e2 !important; }
         .table-compact th.col-aksi { position: sticky; right: 0; z-index: 6; background: #e2e8f0 !important; box-shadow: -3px 0 6px -4px rgba(15, 23, 42, 0.18); }
         .table-compact td.col-aksi { position: sticky; right: 0; z-index: 2; box-shadow: -3px 0 6px -4px rgba(15, 23, 42, 0.12); }
         .table-compact .btn-sm { padding: 2px 6px !important; font-size: 0.72rem !important; line-height: 1.25; }
@@ -299,44 +305,31 @@ const DEFAULT_LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3
       <stop offset="100%" stop-color="#ffca28"/>
     </linearGradient>
   </defs>
-  <!-- Orbit swoosh kiri-bawah oranye -->
   <path d="M44 128 C12 165 18 205 64 205 C96 205 124 192 146 178 C114 190 78 194 58 182 C36 170 30 150 44 128 Z" fill="url(#sscGold)"/>
-  <!-- Orbit swoosh bawah biru navy -->
   <path d="M36 202 C56 226 112 224 176 196 C214 179 252 152 276 116 C288 98 294 74 282 54 C274 42 258 34 238 34 C258 42 268 58 264 78 C258 106 232 140 186 168 C134 198 78 214 36 202 Z" fill="url(#sscNavy)"/>
-  <!-- Orbit swoosh kanan-atas oranye -->
   <path d="M198 34 C232 22 262 28 270 50 C276 68 266 96 244 122 C258 92 262 64 252 50 C242 36 222 32 198 34 Z" fill="url(#sscGoldAlt)"/>
-  <!-- Piksel digital kiri -->
   <rect x="34" y="88" width="12" height="12" rx="2" fill="#00356b"/>
   <rect x="52" y="76" width="11" height="11" rx="2" fill="#ff9e00"/>
   <rect x="46" y="106" width="11" height="11" rx="2" fill="#074a8f"/>
   <rect x="26" y="106" width="9" height="9" rx="1.5" fill="#ffb703"/>
-  <!-- Piksel digital kanan -->
   <rect x="272" y="114" width="12" height="12" rx="2" fill="#00356b"/>
   <rect x="286" y="128" width="10" height="10" rx="2" fill="#ff9e00"/>
   <rect x="268" y="136" width="10" height="10" rx="2" fill="#074a8f"/>
-  <!-- Buku terbuka sampul navy -->
   <path d="M160 176 C128 148 88 136 42 150 L54 114 C96 102 134 116 160 144 C186 116 224 102 266 114 L278 150 C232 136 192 148 160 176 Z" fill="url(#sscNavy)"/>
-  <!-- Halaman putih pemisah -->
   <path d="M160 164 C132 138 96 128 56 138 L66 106 C102 96 136 108 160 134 C184 108 218 96 254 106 L264 138 C224 128 188 138 160 164 Z" fill="#ffffff"/>
-  <!-- Halaman kiri oranye dengan garis buku -->
   <path d="M156 154 C130 130 100 122 68 128 L76 92 C108 88 136 102 156 128 Z" fill="url(#sscGold)"/>
   <path d="M84 105 C106 104 126 111 142 124" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.9"/>
   <path d="M80 118 C102 117 122 123 138 135" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.9"/>
-  <!-- Halaman kanan oranye dengan garis buku -->
   <path d="M164 154 C190 130 220 122 252 128 L244 92 C212 88 184 102 164 128 Z" fill="url(#sscGoldAlt)"/>
   <path d="M236 105 C214 104 194 111 178 124" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.9"/>
   <path d="M240 118 C218 117 198 123 182 135" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" fill="none" opacity="0.9"/>
-  <!-- Ujung pena (fountain pen nib) di tengah buku -->
   <path d="M160 78 L182 118 L166 156 L154 156 L138 118 Z" fill="#ffffff"/>
   <path d="M160 80 L177 118 L164 154 L156 154 L143 118 Z" fill="url(#sscNavy)"/>
   <line x1="160" y1="80" x2="160" y2="119" stroke="#ffffff" stroke-width="3"/>
   <circle cx="160" cy="121" r="5" fill="#ffffff"/>
-  <!-- Topi toga bagian bawah -->
   <path d="M122 60 C122 50 198 50 198 60 L198 82 C178 72 142 72 122 82 Z" fill="url(#sscNavy)" stroke="#ffffff" stroke-width="2.5"/>
-  <!-- Topi toga bagian atas (diamond mortarboard) -->
   <polygon points="160,26 232,54 160,82 88,54" fill="url(#sscNavy)" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
   <polygon points="160,31 224,54 160,76 96,54" fill="#074a8f" opacity="0.35"/>
-  <!-- Rumbai (tassel) emas -->
   <path d="M160 54 L212 62 L212 88" stroke="url(#sscGold)" stroke-width="3.5" fill="none" stroke-linecap="round"/>
   <circle cx="160" cy="54" r="3.5" fill="#ffc300"/>
   <path d="M207 88 L217 88 L219 102 L205 102 Z" fill="url(#sscGold)"/>
@@ -346,8 +339,8 @@ const DEFAULT_LOGO_DATA_URI = "data:image/svg+xml;charset=UTF-8," + encodeURICom
 // ==============================================================
 // KONFIGURASI SUPABASE & KONSTANTA
 // ==============================================================
-// Ganti kedua nilai di bawah dengan Project URL dan Publishable / Anon Public Key
-// dari Dashboard Supabase > Project Settings > Data API / API Keys.
+// Ganti kedua nilai di bawah dengan Project URL (berhenti tepat di `.supabase.co`,
+// TANPA `/rest/v1` atau `/` di belakang) dan Publishable / Anon Public Key.
 // PERINGATAN: JANGAN gunakan `service_role` atau `secret` key di file ini!
 // Selama belum diganti, aplikasi otomatis berjalan dalam MODE PREVIEW LOKAL (data demo).
 const SUPABASE_URL = "https://ybfocfuaipqaqidivjcg.supabase.co";
@@ -387,6 +380,16 @@ const HARI_LIST = [
     "Jumat",
     "Sabtu",
     "Minggu"
+];
+
+const ROLE_LIST = [
+    "Super Admin",
+    "Admin Perpus",
+    "Admin UKS",
+    "Admin Sholat",
+    "Admin Izin",
+    "Display Masjid",
+    "Siswa"
 ];
 
 // ==============================================================
@@ -436,6 +439,142 @@ const TABLE_DATE_COLUMN_MAP = {
     'Izin_Dispensasi': 'tgl_mulai'
 };
 
+// Contoh & petunjuk tiap tabel untuk fitur Download Template Excel (.xlsx) & CSV (.csv)
+const TABLE_TEMPLATE_INFO = {
+    'Users': {
+        example: { id: '', username: 'perpus2', password: 'Password123!', role: 'Admin Perpus', nama: 'Nama Petugas' },
+        notes: {
+            id: 'Kosongkan untuk menambah data baru (ID dibuat otomatis). Isi jika ingin mengupdate baris lama.',
+            username: 'Username login unik (tanpa spasi).',
+            password: 'Password akun.',
+            role: 'Pilihan valid: ' + ROLE_LIST.join(' | '),
+            nama: 'Nama lengkap petugas / pengguna.'
+        }
+    },
+    'Siswa': {
+        example: { id: '', nis: '2026101', uid: '0357737546', nama: 'Contoh Nama Siswa', kelas: 'X-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-05-12', alamat_rumah: 'Jl. Wijaya Kusuma No. 48', no_hp: '081234567890', jenis_kelamin: 'Laki-laki', agama: 'Islam', tanggal_pendaftaran: '2026-07-15', tanggal_akhir_berlaku: '2029-07-15', wali_kelas: 'Nama Wali Kelas' },
+        notes: {
+            id: 'Kosongkan untuk data baru (otomatis dibuat unik). Isi jika update data lama.',
+            nis: 'Format Teks. Dipakai juga sebagai username & password login siswa.',
+            uid: 'Format Teks agar angka 0 di depan (mis. 0357737546) tidak hilang.',
+            tanggal_lahir: 'Format YYYY-MM-DD (mis. 2010-05-12).',
+            no_hp: 'Format Teks agar angka 0 di depan tidak hilang.',
+            jenis_kelamin: 'Pilihan: Laki-laki | Perempuan',
+            agama: 'Pilihan: ' + AGAMA_LIST.join(' | ') + ' (hanya Islam yang masuk Absensi Sholat).',
+            tanggal_pendaftaran: 'Format YYYY-MM-DD.',
+            tanggal_akhir_berlaku: 'Format YYYY-MM-DD.'
+        }
+    },
+    'Perpus_Buku': {
+        example: { id: '', judul_buku: 'Matematika SMA Kelas X', no_induk: 'BK-010', nama_pengarang: 'Nama Pengarang', nama_penerbit: 'Nama Penerbit', kota_terbit: 'Jakarta', tahun_terbit: '2024', jumlah_buku: '5', no_klasifikasi: '510' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            no_induk: 'Format Teks — digunakan sebagai kode Barcode Code128 buku.',
+            tahun_terbit: 'Tahun terbit (4 digit angka).',
+            jumlah_buku: 'Jumlah total eksemplar (angka).',
+            no_klasifikasi: 'Format Teks (mis. 510 atau 813).'
+        }
+    },
+    'Perpus_Sirkulasi': {
+        example: { id: '', nis: '2026101', nama: '', kelas: '', id_buku: 'BK-010', judul_buku: '', tgl_pinjam: '2026-12-22', tgl_kembali: '2026-12-29', status: 'Dipinjam' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            nis: 'NIS atau UID kartu siswa (nama & kelas otomatis terisi jika cocok dengan Data Siswa).',
+            id_buku: 'No. Induk buku (judul_buku otomatis terisi dari Katalog Buku).',
+            tgl_pinjam: 'Format YYYY-MM-DD.',
+            tgl_kembali: 'Format YYYY-MM-DD.',
+            status: 'Pilihan: Dipinjam | Diperpanjang | Dikembalikan'
+        }
+    },
+    'Perpus_Kunjungan': {
+        example: { id: '', nis: '2026101', nama: '', kelas: '', tujuan_kunjungan: 'Membaca buku di tempat', waktu_kunjungan: '2026-12-22 08:15:00', keterangan: 'Literasi pagi' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            nis: 'NIS atau UID kartu siswa (nama & kelas otomatis terisi).',
+            tujuan_kunjungan: 'Pilihan: ' + TUJUAN_KUNJUNGAN_LIST.join(' | '),
+            waktu_kunjungan: 'Format YYYY-MM-DD HH:mm:ss.',
+            keterangan: 'Opsional.'
+        }
+    },
+    'Uks_Pelayanan': {
+        example: { id: '', nis: '2026101', nama: '', kelas: '', keluhan: 'Pusing ringan', penanganan: 'Istirahat 20 menit', tgl: '2026-12-22' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            nis: 'NIS atau UID kartu siswa (nama & kelas otomatis terisi).',
+            tgl: 'Format YYYY-MM-DD.'
+        }
+    },
+    'Uks_Kesehatan': {
+        example: { id: '', nis: '2026101', nama: '', kelas: '', tinggi_badan: '165', berat_badan: '55', riwayat_penyakit: 'Tidak ada', golongan_darah: 'O' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            nis: 'NIS atau UID kartu siswa (nama & kelas otomatis terisi).',
+            golongan_darah: 'Contoh: A | B | AB | O | -'
+        }
+    },
+    'Uks_Obat': {
+        example: { id: '', nama_obat: 'Paracetamol 500mg', stok: '50', keterangan: 'Penurun panas & pereda nyeri' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            stok: 'Angka jumlah stok tersedia.'
+        }
+    },
+    'Sholat_Jadwal': {
+        example: { id: '', hari: 'Senin', nama_sesi: 'Sesi 1 (Dhuha)', jam_mulai: '07:00', jam_selesai: '08:30', kelas_target: 'X-1, X-2', nama_imam: 'Ust. H. Arif' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            hari: 'Pilihan: Setiap Hari | ' + HARI_LIST.join(' | '),
+            nama_sesi: 'Contoh: Sesi 1 (Dhuha), Sesi 2 (Dzuhur).',
+            jam_mulai: 'Format HH:mm (24 jam, mis. 07:00).',
+            jam_selesai: 'Format HH:mm (lewat jam ini otomatis status Hadir (Terlambat)).',
+            kelas_target: 'Contoh: X-1, X-2 atau Semua Kelas.'
+        }
+    },
+    'Sholat_Absen': {
+        example: { id: '', nis: '2026101', nama: '', kelas: '', id_sesi: 'Sesi 2 (Dzuhur)', waktu_tap: '2026-12-22 12:05:00', status: 'Hadir (Tepat Waktu)' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            nis: 'Khusus siswa beragama Islam. Baris non-Islam/kosong otomatis dilewati saat impor.',
+            waktu_tap: 'Format YYYY-MM-DD HH:mm:ss.',
+            status: 'Pilihan: Hadir (Tepat Waktu) | Hadir (Terlambat) | Berhalangan | Alpha'
+        }
+    },
+    'Sholat_Izin': {
+        example: { id: '', nis: '2026102', nama: '', kelas: '', tgl_mulai: '2026-12-22', tgl_selesai: '2026-12-28', keterangan: 'Halangan (Haid)', status: 'Berhalangan' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            nis: 'Khusus siswi beragama Islam. Baris non-Islam/kosong otomatis dilewati saat impor.',
+            tgl_mulai: 'Format YYYY-MM-DD.',
+            tgl_selesai: 'Format YYYY-MM-DD.',
+            status: 'Pilihan: Berhalangan | Disetujui | Menunggu | Ditolak'
+        }
+    },
+    'Izin_Pulang': {
+        example: { id: '', nis: '2026101', nama: '', kelas: '', alasan: 'Kontrol dokter', tgl_pengajuan: '2026-12-22', jam_mulai: '11:30', status_approval: 'Menunggu' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            nis: 'NIS atau UID kartu siswa (nama & kelas otomatis terisi).',
+            tgl_pengajuan: 'Format YYYY-MM-DD.',
+            jam_mulai: 'Format HH:mm.',
+            status_approval: 'Pilihan: Menunggu | Disetujui | Ditolak'
+        }
+    },
+    'Izin_Dispensasi': {
+        example: { id: '', nis: '2026101', nama: '', kelas: '', kategori_dispensasi: 'Atlet / Olahraga', tgl_mulai: '2026-12-22', tgl_selesai: '', keterangan: 'Sepengetahuan Wakasek Kesiswaan', status_dispensasi: 'Aktif' },
+        notes: {
+            id: 'Kosongkan untuk data baru.',
+            nis: 'NIS atau UID kartu siswa (nama & kelas otomatis terisi).',
+            kategori_dispensasi: 'Pilihan: ' + KATEGORI_DISPENSASI_LIST.join(' | '),
+            tgl_mulai: 'Format YYYY-MM-DD.',
+            tgl_selesai: 'Format YYYY-MM-DD (opsional — kosongkan jika berlaku seterusnya).',
+            status_dispensasi: 'Pilihan: Aktif | Non-Aktif'
+        }
+    }
+};
+
+// Kolom yang diformat sebagai Teks ('@') pada template Excel agar angka 0 di depan aman
+const TEXT_FORMAT_COLUMNS = new Set(['id', 'nis', 'uid', 'no_hp', 'no_induk', 'no_klasifikasi', 'id_buku', 'username', 'password']);
+
 // ==============================================================
 // SAFE STORAGE (AMAN DI DALAM IFRAME PREVIEW)
 // ==============================================================
@@ -474,7 +613,8 @@ function getSupabaseClient() {
         throw new Error("⚠️ Library Supabase JS gagal dimuat. Periksa koneksi internet Anda.");
     }
     if (!supabaseClientInstance) {
-        const cleanUrl = SUPABASE_URL.trim().replace(/\/+$/, '');
+        // Bersihkan trailing slash & path /rest/v1 bila tidak sengaja ikut tertempel
+        const cleanUrl = SUPABASE_URL.trim().replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
         supabaseClientInstance = window.supabase.createClient(cleanUrl, SUPABASE_ANON_KEY.trim(), {
             auth: { persistSession: false, autoRefreshToken: false }
         });
@@ -570,7 +710,6 @@ function kelasTargetMatches(targetStr, selectedKelas) {
     return parts.some(p => p === normSel);
 }
 
-// Helper Hari, Jam & Status Absensi Sholat (Tepat Waktu / Terlambat / Berhalangan)
 function getLocalHariIndo(d = new Date()) {
     return ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'][d.getDay()];
 }
@@ -616,7 +755,6 @@ function resolveSholatJadwalForTime(schedules, hariSekarang, jamSekarang, kelasS
         selesai: normalizeTimeHHMM(j.jam_selesai)
     })).filter(x => x.mulai && x.selesai);
 
-    // 1. Cek sesi yang sedang aktif (sesuai jam mulai - jam selesai)
     const active = withTimes
         .filter(x => jamNow >= x.mulai && jamNow <= x.selesai)
         .sort((a, b) => a.mulai.localeCompare(b.mulai));
@@ -624,7 +762,6 @@ function resolveSholatJadwalForTime(schedules, hariSekarang, jamSekarang, kelasS
         return { jadwal: active[0].row, status: 'Hadir (Tepat Waktu)', state: 'active', activeRows: active.map(a => a.row) };
     }
 
-    // 2. Jika melewati jam selesai -> ambil sesi yang paling baru selesai -> Hadir (Terlambat)
     const ended = withTimes
         .filter(x => jamNow > x.selesai)
         .sort((a, b) => b.selesai.localeCompare(a.selesai));
@@ -632,7 +769,6 @@ function resolveSholatJadwalForTime(schedules, hariSekarang, jamSekarang, kelasS
         return { jadwal: ended[0].row, status: 'Hadir (Terlambat)', state: 'late', activeRows: [] };
     }
 
-    // 3. Jika belum masuk jam sesi pertama hari ini
     const upcoming = withTimes
         .filter(x => jamNow < x.mulai)
         .sort((a, b) => a.mulai.localeCompare(b.mulai));
@@ -755,8 +891,9 @@ function sortRowsLikeSheets(rows) {
         const aNum = /^\d+$/.test(aId);
         const bNum = /^\d+$/.test(bId);
         if (aNum && bNum) {
-            const diff = Number(aId) - Number(bId);
-            if (diff !== 0) return diff;
+            // Aman untuk ID panjang (>15 digit) tanpa kehilangan presisi Number
+            if (aId.length !== bId.length) return aId.length - bId.length;
+            if (aId !== bId) return aId < bId ? -1 : 1;
         }
         const aCa = String(a && a.created_at ? a.created_at : '');
         const bCa = String(b && b.created_at ? b.created_at : '');
@@ -959,6 +1096,37 @@ async function dbDeleteById(sheetName, id) {
     return Boolean(data && data.length > 0);
 }
 
+async function dbBulkDeleteByIds(sheetName, ids) {
+    const cleanIds = Array.from(new Set((ids || []).map(x => String(x === null || x === undefined ? '' : x).trim()).filter(Boolean)));
+    if (cleanIds.length === 0) return 0;
+
+    if (isDemoMode()) {
+        const idSet = new Set(cleanIds);
+        const rows = getDemoTableRows(sheetName);
+        const before = rows.length;
+        const kept = rows.filter(r => !idSet.has(String(r.id)));
+        const tbl = getDbTable(sheetName);
+        demoDb[tbl] = kept;
+        return before - kept.length;
+    }
+
+    const sb = getSupabaseClient();
+    const tableName = getDbTable(sheetName);
+    let deletedCount = 0;
+    const chunkSize = 200; // Aman dari batas panjang URL PostgREST untuk ratusan ID
+    for (let i = 0; i < cleanIds.length; i += chunkSize) {
+        const chunk = cleanIds.slice(i, i + chunkSize);
+        const { data, error } = await sb
+            .from(tableName)
+            .delete()
+            .in('id', chunk)
+            .select('id');
+        if (error) throw new Error(formatSupabaseError(error));
+        deletedCount += (data ? data.length : 0);
+    }
+    return deletedCount;
+}
+
 async function dbUpsertBatch(sheetName, payloadRows) {
     if (isDemoMode()) {
         const rows = getDemoTableRows(sheetName);
@@ -987,14 +1155,12 @@ async function findSiswaByCode(code, cachedList = null) {
     if (!key) return null;
     const list = cachedList || await fetchAllRows('Siswa');
 
-    // Pencocokan persis terlebih dahulu
     const exact = list.find(s =>
         String(s.nis).trim().toLowerCase() === key ||
         String(s.uid).trim().toLowerCase() === key
     );
     if (exact) return exact;
 
-    // Fallback normalisasi leading zeros untuk kartu RFID numerik (misal 00123456 vs 123456)
     const normKey = stripLeadingZeros(key);
     return list.find(s =>
         (s.nis && stripLeadingZeros(s.nis) === normKey) ||
@@ -1048,7 +1214,7 @@ function getBookLoanSummary(buku, sirkulasiList) {
 }
 
 // ==============================================================
-// IMPLEMENTASI LENGKAP 17 AKSI BACKEND (SUPABASE + MODE PREVIEW)
+// IMPLEMENTASI LENGKAP 18 AKSI BACKEND (SUPABASE + MODE PREVIEW)
 // ==============================================================
 async function sbLoginUser(formData) {
     try {
@@ -1084,7 +1250,6 @@ async function sbLoginUser(formData) {
         }
 
         const sb = getSupabaseClient();
-        // 1. Cek Admin/Staff di tabel users
         const { data: adminRows, error: adminErr } = await sb
             .from('users')
             .select('username, role, nama')
@@ -1100,7 +1265,6 @@ async function sbLoginUser(formData) {
             };
         }
 
-        // 2. Cek Siswa di tabel siswa (NIS sebagai username & password)
         const trimUser = rawUser.trim();
         const trimPass = rawPass.trim();
         if (trimUser && trimUser === trimPass) {
@@ -1193,7 +1357,6 @@ async function sbGetAllData(sheetName, user = null) {
             availableClasses = await ensureMasterKelasList();
         }
 
-        // Sinkronisasi Real-Time Stok & Daftar Peminjam pada Katalog Buku
         if (sheetName === 'Perpus_Buku') {
             const sirkList = await fetchAllRows('Perpus_Sirkulasi');
             cleanedData = cleanedData.map(buku => {
@@ -1206,7 +1369,6 @@ async function sbGetAllData(sheetName, user = null) {
             });
         }
 
-        // Sinkronisasi Judul Buku pada Log Peminjaman
         if (sheetName === 'Perpus_Sirkulasi') {
             const bukuList = await fetchAllRows('Perpus_Buku');
             const bukuMap = {};
@@ -1222,7 +1384,6 @@ async function sbGetAllData(sheetName, user = null) {
             });
         }
 
-        // Sinkronisasi Kelola Dispensasi -> Izin Pulang (penanda otomatis sepengetahuan sekolah)
         if (sheetName === 'Izin_Pulang') {
             const dispList = await fetchAllRows('Izin_Dispensasi');
             cleanedData = cleanedData.map(row => {
@@ -1238,7 +1399,6 @@ async function sbGetAllData(sheetName, user = null) {
             });
         }
 
-        // Gabungkan kelas dari baris transaksi jika ada kelas lama/historis yang belum ada di master siswa
         if (headers.includes('kelas')) {
             availableClasses = Array.from(new Set(availableClasses.concat(extractSortedKelas(cleanedData)))).sort(compareKelas);
         }
@@ -1264,7 +1424,6 @@ async function sbSaveData(sheetName, rawFormData) {
         const id = isUpdate ? String(formData.id).trim() : String(Date.now());
         formData.id = id;
 
-        // 1. SINKRONISASI CERDAS SISWA (mendukung input NIS ataupun tap UID kartu pelajar)
         let refSiswa = null;
         if (formData.nis && sheetName !== 'Siswa') {
             refSiswa = await findSiswaByCode(formData.nis);
@@ -1278,7 +1437,6 @@ async function sbSaveData(sheetName, rawFormData) {
             }
         }
 
-        // 1b. VALIDASI SINKRONISASI AGAMA ISLAM UNTUK MENU ABSENSI SHOLAT & IZIN SHOLAT
         if (sheetName === 'Sholat_Absen' || sheetName === 'Sholat_Izin') {
             if (!refSiswa && formData.nis) {
                 throw new Error(`Siswa dengan NIS/UID "${formData.nis}" tidak ditemukan di Data Siswa!`);
@@ -1289,7 +1447,6 @@ async function sbSaveData(sheetName, rawFormData) {
             }
         }
 
-        // 2. SINKRONISASI CERDAS KATALOG BUKU -> SIRKULASI PEMINJAMAN
         if (sheetName === 'Perpus_Sirkulasi' && formData.id_buku) {
             const buku = await findBukuByCode(formData.id_buku);
             if (buku) {
@@ -1307,17 +1464,14 @@ async function sbSaveData(sheetName, rawFormData) {
             }
         }
 
-        // 3. AUTO-FILL WAKTU KUNJUNGAN PERPUSTAKAAN
         if (sheetName === 'Perpus_Kunjungan' && (!formData.waktu_kunjungan || formData.waktu_kunjungan === "")) {
             formData.waktu_kunjungan = getLocalDateTimeStr();
         }
 
-        // 4. DEFAULT STATUS DISPENSASI
         if (sheetName === 'Izin_Dispensasi' && (!formData.status_dispensasi || formData.status_dispensasi === "")) {
             formData.status_dispensasi = 'Aktif';
         }
 
-        // 5. NORMALISASI SPASI KOLOM AGAMA PADA DATA SISWA & HARI PADA JADWAL SHOLAT
         if (sheetName === 'Siswa' && formData.agama !== undefined && formData.agama !== null) {
             formData.agama = String(formData.agama).trim();
         }
@@ -1325,7 +1479,6 @@ async function sbSaveData(sheetName, rawFormData) {
             formData.hari = String(formData.hari || '').trim();
         }
 
-        // 5b. PENENTUAN STATUS OTOMATIS PADA ABSENSI SHOLAT (Tepat Waktu / Terlambat / Berhalangan)
         if (sheetName === 'Sholat_Absen' && (!formData.status || String(formData.status).trim() === '' || formData.status === 'Otomatis')) {
             const refWaktu = String(formData.waktu_tap || getLocalDateTimeStr()).trim();
             formData.waktu_tap = refWaktu;
@@ -1385,12 +1538,8 @@ async function sbSaveData(sheetName, rawFormData) {
             await dbInsertRow(sheetName, record);
         }
 
-        // Segarkan cache daftar kelas saat Data Siswa berubah
-        if (sheetName === 'Siswa') {
-            masterKelasCache = [];
-        }
+        if (sheetName === 'Siswa') masterKelasCache = [];
 
-        // Info tambahan jika pengajuan izin pulang milik siswa yang terdaftar di Kelola Dispensasi
         let extraMsg = "";
         if (sheetName === 'Izin_Pulang' && formData.nis) {
             const dispList = await fetchAllRows('Izin_Dispensasi');
@@ -1422,13 +1571,12 @@ async function sbBulkSaveData(sheetName, dataArray) {
         const headers = TABLE_DEFINITIONS[sheetName];
         if (!headers) throw new Error("Sheet / Tabel tidak ditemukan: " + sheetName);
         if (!Array.isArray(dataArray) || dataArray.length === 0) {
-            return { success: false, message: "File Excel kosong atau tidak memiliki baris data." };
+            return { success: false, message: "File impor kosong atau tidak memiliki baris data." };
         }
 
         const existingIdRows = await fetchAllRows(sheetName, null, 'id, created_at');
         const idSet = new Set(existingIdRows.map(r => String(r.id)));
 
-        // Referensi Siswa untuk sinkronisasi otomatis & validasi agama Islam
         const siswaMap = {};
         if (sheetName !== 'Siswa') {
             const listSiswa = await fetchAllRows('Siswa');
@@ -1438,7 +1586,6 @@ async function sbBulkSaveData(sheetName, dataArray) {
             });
         }
 
-        // Referensi Buku untuk sinkronisasi Perpus_Sirkulasi
         const bukuMap = {};
         if (sheetName === 'Perpus_Sirkulasi') {
             const listBuku = await fetchAllRows('Perpus_Buku');
@@ -1456,14 +1603,32 @@ async function sbBulkSaveData(sheetName, dataArray) {
         const isSholatSiswaTable = (sheetName === 'Sholat_Absen' || sheetName === 'Sholat_Izin');
 
         dataArray.forEach((rawItem, idx) => {
-            const item = Object.assign({}, rawItem || {});
+            // Normalisasi nama kolom (buang BOM, spasi tepi, huruf besar/kecil)
+            const item = {};
+            Object.entries(rawItem || {}).forEach(([k, v]) => {
+                const cleanKey = String(k || '').replace(/^\uFEFF/, '').trim().toLowerCase();
+                if (!cleanKey) return;
+                let strVal = (v === undefined || v === null) ? '' : String(v);
+                if (TEXT_FORMAT_COLUMNS.has(cleanKey)) {
+                    strVal = strVal.trim().replace(/^'+/, '');
+                }
+                item[cleanKey] = strVal;
+            });
+
+            // Lewati baris yang benar-benar kosong seluruhnya
+            const hasAnyValue = headers.some(h => h !== 'id' && String(item[h] || '').trim() !== '');
+            if (!hasAnyValue) return;
+
             let id = item.id !== undefined && item.id !== null ? String(item.id).trim() : '';
             const exists = Boolean(id && idSet.has(id));
             if (!id) {
-                id = String(baseTs + idx + Math.floor(Math.random() * 100000));
-                while (idSet.has(id) || dedupMap.has(id)) {
-                    id = String(baseTs + idx + Math.floor(Math.random() * 1000000));
+                let candidate = String(baseTs + idx);
+                let bump = 0;
+                while (idSet.has(candidate) || dedupMap.has(candidate)) {
+                    bump++;
+                    candidate = String(baseTs + idx + bump * 10000);
                 }
+                id = candidate;
             }
             item.id = id;
 
@@ -1527,6 +1692,9 @@ async function sbBulkSaveData(sheetName, dataArray) {
         });
 
         const payloadRows = Array.from(dedupMap.values());
+        if (payloadRows.length === 0 && skippedNonIslam === 0) {
+            return { success: false, message: "Tidak ada baris valid yang ditemukan. Pastikan baris 1 sesuai dengan template." };
+        }
         if (payloadRows.length > 0) {
             await dbUpsertBatch(sheetName, payloadRows);
         }
@@ -1554,6 +1722,19 @@ async function sbDeleteData(sheetName, id) {
     }
 }
 
+async function sbBulkDeleteData(sheetName, ids) {
+    try {
+        if (!Array.isArray(ids) || ids.length === 0) {
+            return { success: false, message: "Tidak ada item yang ditandai untuk dihapus." };
+        }
+        const count = await dbBulkDeleteByIds(sheetName, ids);
+        if (sheetName === 'Siswa') masterKelasCache = [];
+        return { success: true, deletedCount: count, message: `${count} data berhasil dihapus secara massal!` };
+    } catch (error) {
+        return { success: false, message: formatSupabaseError(error) };
+    }
+}
+
 async function sbLookupPerpusBarcode(code) {
     try {
         const rawCode = String(code || '').trim();
@@ -1570,7 +1751,6 @@ async function sbLookupPerpusBarcode(code) {
             if (b.id) bukuMap[String(b.id).trim().toLowerCase()] = b.judul_buku;
         });
 
-        // 1. Cek apakah Barcode adalah Buku (No. Induk / ID)
         const buku = await findBukuByCode(rawCode, bukuList);
         if (buku) {
             const summary = getBookLoanSummary(buku, sirkList);
@@ -1583,7 +1763,6 @@ async function sbLookupPerpusBarcode(code) {
             };
         }
 
-        // 2. Cek apakah Barcode adalah Kartu Pelajar (NIS / UID)
         const siswa = await findSiswaByCode(rawCode);
         if (siswa) {
             const loans = sirkList
@@ -1760,7 +1939,6 @@ async function sbGetDashboardAdmin(startDate = "", endDate = "", kelasFilter = "
 
         const matchKelas = (row) => !kNorm || normStr(row.kelas) === kNorm;
 
-        // 1. Data Siswa (termasuk rincian Islam / Non-Islam / Belum Diisi)
         const siswaData = siswaAll.filter(matchKelas);
         const siswaL = siswaData.filter(s => normStr(s.jenis_kelamin).includes('laki')).length;
         const siswaP = siswaData.filter(s => normStr(s.jenis_kelamin).includes('perempuan')).length;
@@ -1768,19 +1946,16 @@ async function sbGetDashboardAdmin(startDate = "", endDate = "", kelasFilter = "
         const siswaKosong = siswaData.filter(s => String(s.agama || '').trim() === '').length;
         const siswaNonIslam = siswaData.length - siswaIslam - siswaKosong;
 
-        // 2. Perpustakaan (Buku, Sirkulasi, & Kunjungan)
         const totalEksemplar = bukuData.reduce((acc, b) => acc + (parseInt(b.jumlah_buku || b.stok, 10) || 0), 0);
         const sirkulasiData = sirkRaw.filter(r => matchKelas(r) && isWithinDateRange(r.tgl_pinjam, sDate, eDate));
         const perpusDipinjam = sirkulasiData.filter(r => isLoanActiveStatus(r.status)).length;
         const perpusKembali = sirkulasiData.length - perpusDipinjam;
         const kunjunganData = kunjRaw.filter(r => matchKelas(r) && isWithinDateRange(r.waktu_kunjungan, sDate, eDate));
 
-        // 3. Klinik UKS
         const uksPelayananData = uksPelRaw.filter(r => matchKelas(r) && isWithinDateRange(r.tgl, sDate, eDate));
         const uksKesehatanData = uksKesehatanAll.filter(matchKelas);
         const totalStokObat = uksObatData.reduce((acc, o) => acc + (parseInt(o.stok, 10) || 0), 0);
 
-        // 4. Absensi Sholat (Tepat Waktu, Terlambat, Berhalangan)
         const sholatAbsenData = sholatAbsenRaw.filter(r => matchKelas(r) && isWithinDateRange(r.waktu_tap, sDate, eDate));
         const sholatTepat = sholatAbsenData.filter(r => isHadirTepatWaktuStatus(r.status)).length;
         const sholatTelat = sholatAbsenData.filter(r => isHadirTerlambatStatus(r.status)).length;
@@ -1788,7 +1963,6 @@ async function sbGetDashboardAdmin(startDate = "", endDate = "", kelasFilter = "
         const sholatIzinData = sholatIzinRaw.filter(r => matchKelas(r) && isDateOverlapRange(r.tgl_mulai, r.tgl_selesai, sDate, eDate));
         const totalBerhalangan = Math.max(sholatIzinData.length, sholatBerhalAbsen);
 
-        // 5. Izin Pulang & Dispensasi Aktif
         const izinPulangData = izinPulangRaw.filter(r => matchKelas(r) && isWithinDateRange(r.tgl_pengajuan, sDate, eDate));
         const izinDisetujui = izinPulangData.filter(r => normStr(r.status_approval).includes('setuju')).length;
         const izinDitolak = izinPulangData.filter(r => normStr(r.status_approval).includes('tolak')).length;
@@ -1800,42 +1974,11 @@ async function sbGetDashboardAdmin(startDate = "", endDate = "", kelasFilter = "
             data: {
                 filter: { startDate: sDate, endDate: eDate, kelas: kFilter },
                 availableClasses: availableClasses,
-                siswa: {
-                    total: siswaData.length,
-                    lakiLaki: siswaL,
-                    perempuan: siswaP,
-                    islam: siswaIslam,
-                    nonIslam: siswaNonIslam,
-                    agamaKosong: siswaKosong
-                },
-                perpus: {
-                    totalJudul: bukuData.length,
-                    totalEksemplar: totalEksemplar,
-                    totalPeminjaman: sirkulasiData.length,
-                    dipinjam: perpusDipinjam,
-                    kembali: perpusKembali,
-                    totalKunjungan: kunjunganData.length
-                },
-                uks: {
-                    totalPelayanan: uksPelayananData.length,
-                    totalRekamMedis: uksKesehatanData.length,
-                    totalJenisObat: uksObatData.length,
-                    totalStokObat: totalStokObat
-                },
-                sholat: {
-                    totalAbsen: sholatAbsenData.length,
-                    totalTepatWaktu: sholatTepat,
-                    totalTerlambat: sholatTelat,
-                    totalIzin: totalBerhalangan,
-                    totalJadwal: sholatJadwalData.length
-                },
-                izinPulang: {
-                    total: izinPulangData.length,
-                    disetujui: izinDisetujui,
-                    menunggu: izinMenunggu,
-                    ditolak: izinDitolak,
-                    dispensasiAktif: dispensasiAktif
-                }
+                siswa: { total: siswaData.length, lakiLaki: siswaL, perempuan: siswaP, islam: siswaIslam, nonIslam: siswaNonIslam, agamaKosong: siswaKosong },
+                perpus: { totalJudul: bukuData.length, totalEksemplar: totalEksemplar, totalPeminjaman: sirkulasiData.length, dipinjam: perpusDipinjam, kembali: perpusKembali, totalKunjungan: kunjunganData.length },
+                uks: { totalPelayanan: uksPelayananData.length, totalRekamMedis: uksKesehatanData.length, totalJenisObat: uksObatData.length, totalStokObat: totalStokObat },
+                sholat: { totalAbsen: sholatAbsenData.length, totalTepatWaktu: sholatTepat, totalTerlambat: sholatTelat, totalIzin: totalBerhalangan, totalJadwal: sholatJadwalData.length },
+                izinPulang: { total: izinPulangData.length, disetujui: izinDisetujui, menunggu: izinMenunggu, ditolak: izinDitolak, dispensasiAktif: dispensasiAktif }
             }
         };
     } catch (e) {
@@ -1875,19 +2018,12 @@ async function sbProcessTapKartu(tapId, type) {
         const waktuTap = getLocalDateTimeStr(now);
 
         if (type === 'sholat') {
-            // Sinkronisasi: Absensi Sholat hanya untuk siswa beragama Islam
             if (!isAgamaIslam(siswa.agama)) {
                 const agamaTxt = String(siswa.agama || '').trim();
                 const pesan = agamaTxt
                     ? `Absensi Sholat hanya untuk siswa beragama Islam. ${siswa.nama} (${siswa.kelas || '-'}) tercatat beragama ${agamaTxt}.`
                     : `Kolom Agama untuk ${siswa.nama} (${siswa.kelas || '-'}) belum diisi di Data Siswa. Harap lengkapi terlebih dahulu.`;
-                return {
-                    success: false,
-                    isNonMuslim: true,
-                    agama: agamaTxt,
-                    message: pesan,
-                    data: siswa
-                };
+                return { success: false, isNonMuslim: true, agama: agamaTxt, message: pesan, data: siswa };
             }
 
             const [dataJadwal, dataAbsen, dataIzin] = await Promise.all([
@@ -1900,7 +2036,6 @@ async function sbProcessTapKartu(tapId, type) {
             const sesiAktif = resolved.jadwal ? resolved.jadwal.nama_sesi : "Sesi Tidak Diketahui";
             const jamSelesaiRef = resolved.jadwal ? normalizeTimeHHMM(resolved.jadwal.jam_selesai) : '';
 
-            // Cek apakah siswa sudah memiliki catatan absensi untuk sesi hari ini
             const isDuplicate = dataAbsen.find(a =>
                 String(a.nis).trim() === String(siswa.nis).trim() &&
                 normStr(a.id_sesi) === normStr(sesiAktif) &&
@@ -1921,7 +2056,6 @@ async function sbProcessTapKartu(tapId, type) {
                 };
             }
 
-            // Cek apakah siswi memiliki izin berhalangan aktif hari ini -> status "Berhalangan"
             const activeIzin = findActiveSholatIzin(dataIzin, siswa.nis, tglSekarang);
             if (activeIzin) {
                 const newAbsen = {
@@ -1947,8 +2081,7 @@ async function sbProcessTapKartu(tapId, type) {
                 };
             }
 
-            // Penentuan status otomatis sesuai jam selesai sesi
-            const statusAbsen = resolved.status; // 'Hadir (Tepat Waktu)' atau 'Hadir (Terlambat)'
+            const statusAbsen = resolved.status;
             const isLate = isHadirTerlambatStatus(statusAbsen);
 
             const newAbsen = {
@@ -2008,14 +2141,12 @@ async function sbGetStatistikSholat(tanggal, sesi, kelasFilter = "") {
             ? dataSiswa.filter(s => normStr(s.kelas) === kNorm)
             : dataSiswa;
 
-        // Jika sesi pada hari tersebut hanya untuk kelas target tertentu (dan filter kelas = Semua), sesuaikan cakupan
         if (!kNorm && matchingJadwal.length > 0) {
             scopedSiswa = scopedSiswa.filter(s =>
                 matchingJadwal.some(j => !String(j.kelas_target || '').trim() || kelasTargetMatches(j.kelas_target, s.kelas))
             );
         }
 
-        // Sinkronisasi khusus siswa beragama Islam
         const islamSiswa = scopedSiswa.filter(s => isAgamaIslam(s.agama));
         const agamaKosongList = scopedSiswa.filter(s => String(s.agama || '').trim() === '');
         const nonIslamList = scopedSiswa.filter(s => {
@@ -2128,6 +2259,7 @@ async function panggilBackend(actionName, payloadData = {}) {
         else if (actionName === 'saveData') return await sbSaveData(data.sheetName, data.formData);
         else if (actionName === 'bulkSaveData') return await sbBulkSaveData(data.sheetName, data.dataArray);
         else if (actionName === 'deleteData') return await sbDeleteData(data.sheetName, data.id);
+        else if (actionName === 'bulkDeleteData') return await sbBulkDeleteData(data.sheetName, data.ids);
         else if (actionName === 'processTapKartu') return await sbProcessTapKartu(data.tapId, data.type);
         else if (actionName === 'getDashboardSiswa') return await sbGetDashboardSiswa(data.nis);
         else if (actionName === 'getStatistikSholat') return await sbGetStatistikSholat(data.tanggal, data.sesi, data.kelas);
@@ -2155,12 +2287,12 @@ let siswaDashData = null;
 let cachedPerpusBooks = [];
 let lastPerpusScanResult = null;
 let perpusScanState = {
-    mode: 'cek',       // cek | pinjam | kembali | kunjungan
+    mode: 'cek',
     cameraOn: false,
     lockedSiswa: null
 };
 let sholatDisplayState = {
-    tvMode: true,      // Default true: tanpa keyboard virtual & auto-baca tanpa tekan Enter di Google TV
+    tvMode: true,
     buffer: '',
     timer: null,
     clearTimer: null,
@@ -2170,7 +2302,7 @@ let sholatDisplayState = {
     kelasFilter: ''
 };
 
-// State Filter & Pagination Tabel Global (bertahan saat edit/tambah/hapus di menu yang sama)
+// State Filter, Pagination & Penandaan Massal (bertahan saat berpindah halaman tabel)
 let tableFilterState = {
     sheetName: '',
     kelas: '',
@@ -2182,6 +2314,10 @@ let tableFilterState = {
     page: 1,
     pageSize: 10
 };
+
+window.selectedRowIds = new Set();
+window.selectedSheetName = '';
+window.currentPageRowIds = [];
 
 const startLoading = (text = "Memproses...") => {
     const lt = document.getElementById('loadingText');
@@ -2298,6 +2434,12 @@ document.addEventListener("DOMContentLoaded", () => {
                         errBadge.style.display = 'block';
                         errBadge.innerHTML = '⚠️ Tabel Supabase belum dibuat. Jalankan file supabase_schema.sql di SQL Editor!';
                     }
+                } else if (!res.success && res.message && /Invalid path/i.test(res.message)) {
+                    if (errBadge) {
+                        errBadge.className = 'badge bg-danger text-white w-100 p-2 mt-2';
+                        errBadge.style.display = 'block';
+                        errBadge.innerHTML = '⚠️ SUPABASE_URL harus berhenti di .supabase.co (tanpa /rest/v1)!';
+                    }
                 }
             }).catch(e => console.error(e));
         }
@@ -2348,7 +2490,6 @@ function checkLoginState() {
                 loadView('dashboard');
             }
 
-            // Sinkronisasi ulang profil siswa (termasuk kolom agama) agar sesi lama langsung terupdate
             if (currentUser.role === 'Siswa' && currentUser.username) {
                 panggilBackend('getSiswaProfile', { nis: currentUser.username }).then(res => {
                     if (res.success && res.data) {
@@ -2401,6 +2542,7 @@ function handleLogout() {
             detachSholatTvListener();
             safeStorageRemove('smartSchoolUser');
             currentUser = null;
+            window.selectedRowIds = new Set();
             document.getElementById('sidebarMenu').classList.remove('collapsed');
             checkLoginState();
         }
@@ -2507,7 +2649,6 @@ function loadView(viewId, collapseId = null) {
     const content = document.getElementById('mainContent');
     const title = document.getElementById('pageTitle');
 
-    // Aktifkan mode satu layar (tanpa scroll halaman panjang) untuk semua menu tabel & statistik
     const singleViewIds = [
         'siswa', 'perpus_katalog', 'perpus_kunjungan', 'perpus_sirkulasi',
         'uks_pelayanan', 'uks_kesehatan', 'uks_inventaris',
@@ -2758,7 +2899,6 @@ function fetchAdminDashboard(startDate = '', endDate = '', kelas = '') {
             const periodeLabel = isFiltered ? 'Sesuai filter aktif' : 'Total seluruh data';
 
             document.getElementById('adminStatsGrid').innerHTML = `
-                <!-- 1. MENU DATA SISWA -->
                 <div class="col-md-6 col-xl-4">
                     <div class="inner-card stat-card border-top border-primary border-4 shadow-sm">
                         <div class="d-flex justify-content-between align-items-start mb-1">
@@ -2778,8 +2918,6 @@ function fetchAdminDashboard(startDate = '', endDate = '', kelas = '') {
                         <div class="stat-meta mt-1">${kelas ? `Siswa aktif Kelas ${escapeHtml(kelas)}` : 'Total siswa aktif di database'}</div>
                     </div>
                 </div>
-
-                <!-- 2. MENU PERPUSTAKAAN -->
                 <div class="col-md-6 col-xl-4">
                     <div class="inner-card stat-card border-top border-info border-4 shadow-sm">
                         <div class="d-flex justify-content-between align-items-start mb-1">
@@ -2797,8 +2935,6 @@ function fetchAdminDashboard(startDate = '', endDate = '', kelas = '') {
                         <div class="stat-meta mt-1">Sirkulasi &amp; Kunjungan: ${periodeLabel}</div>
                     </div>
                 </div>
-
-                <!-- 3. MENU KLINIK UKS -->
                 <div class="col-md-6 col-xl-4">
                     <div class="inner-card stat-card border-top border-danger border-4 shadow-sm">
                         <div class="d-flex justify-content-between align-items-start mb-1">
@@ -2815,8 +2951,6 @@ function fetchAdminDashboard(startDate = '', endDate = '', kelas = '') {
                         <div class="stat-meta mt-1">Kunjungan pasien: ${periodeLabel}</div>
                     </div>
                 </div>
-
-                <!-- 4. MENU ABSENSI SHOLAT (KHUSUS ISLAM) -->
                 <div class="col-md-6 col-xl-6">
                     <div class="inner-card stat-card border-top border-success border-4 shadow-sm">
                         <div class="d-flex justify-content-between align-items-start mb-1">
@@ -2835,8 +2969,6 @@ function fetchAdminDashboard(startDate = '', endDate = '', kelas = '') {
                         <div class="stat-meta mt-1">Kehadiran, keterlambatan &amp; izin sholat: ${periodeLabel}</div>
                     </div>
                 </div>
-
-                <!-- 5. MENU IZIN PULANG & DISPENSASI -->
                 <div class="col-md-12 col-xl-6">
                     <div class="inner-card stat-card border-top border-warning border-4 shadow-sm">
                         <div class="d-flex justify-content-between align-items-start mb-1">
@@ -2878,7 +3010,6 @@ function showPrintHtmlDocument(docTitle, fullHtml) {
         win.document.close();
         return;
     }
-    // Fallback otomatis di dalam modal jika browser/iframe Preview memblokir pop-up
     const modalEl = document.getElementById('printFallbackModal');
     const frame = document.getElementById('printFallbackFrame');
     const titleEl = document.getElementById('printFallbackTitle');
@@ -3143,25 +3274,150 @@ window.printTableData = function(sheetName, title) {
 };
 
 // ==============================================================
-// CETAK BARCODE BATANG BUKU (SATUAN / TERPILIH / SEMUA)
+// PENANDAAN ITEM (CHECKBOX) & HAPUS DATA MASSAL DI SEMUA MENU
 // ==============================================================
-function toggleSelectAllBooks(masterCb) {
-    document.querySelectorAll('.book-select-cb').forEach(cb => { cb.checked = masterCb.checked; });
-    updateSelectedBarcodeCount();
+function toggleRowSelect(cb) {
+    const id = String(cb.value || '').trim();
+    if (!id) return;
+    if (cb.checked) window.selectedRowIds.add(id);
+    else window.selectedRowIds.delete(id);
+
+    const tr = cb.closest('tr');
+    if (tr) tr.classList.toggle('row-selected', cb.checked);
+    updateSelectionUI();
 }
 
-function updateSelectedBarcodeCount() {
-    const count = document.querySelectorAll('.book-select-cb:checked').length;
-    const el = document.getElementById('selectedBarcodeCount');
-    if (el) el.innerText = count;
+function toggleSelectAllPage(masterCb) {
+    const pageIds = window.currentPageRowIds || [];
+    const checked = Boolean(masterCb.checked);
+    pageIds.forEach(id => {
+        if (checked) window.selectedRowIds.add(String(id));
+        else window.selectedRowIds.delete(String(id));
+    });
+    document.querySelectorAll('.row-select-cb').forEach(cb => {
+        cb.checked = checked;
+        const tr = cb.closest('tr');
+        if (tr) tr.classList.toggle('row-selected', checked);
+    });
+    updateSelectionUI();
 }
 
+function selectAllFilteredRows() {
+    const rows = window.currentTableData || [];
+    rows.forEach(r => {
+        if (r && r.id !== undefined && r.id !== null && String(r.id).trim() !== '') {
+            window.selectedRowIds.add(String(r.id));
+        }
+    });
+    document.querySelectorAll('.row-select-cb').forEach(cb => {
+        cb.checked = window.selectedRowIds.has(String(cb.value));
+        const tr = cb.closest('tr');
+        if (tr) tr.classList.toggle('row-selected', cb.checked);
+    });
+    updateSelectionUI();
+}
+
+function clearSelectedRows() {
+    window.selectedRowIds.clear();
+    document.querySelectorAll('.row-select-cb').forEach(cb => {
+        cb.checked = false;
+        const tr = cb.closest('tr');
+        if (tr) tr.classList.remove('row-selected');
+    });
+    updateSelectionUI();
+}
+
+function updateSelectionUI() {
+    const totalSelected = window.selectedRowIds.size;
+    const pageIds = window.currentPageRowIds || [];
+    const selectedOnPage = pageIds.filter(id => window.selectedRowIds.has(String(id))).length;
+
+    const masterCb = document.getElementById('selectAllPageCb');
+    if (masterCb) {
+        masterCb.checked = pageIds.length > 0 && selectedOnPage === pageIds.length;
+        masterCb.indeterminate = selectedOnPage > 0 && selectedOnPage < pageIds.length;
+    }
+
+    const bar = document.getElementById('bulkActionBar');
+    const countText = document.getElementById('bulkSelectedCount');
+    const delCount = document.getElementById('bulkDeleteBtnCount');
+    const selAllBtn = document.getElementById('btnSelectAllFiltered');
+    const totalFiltered = (window.currentTableData || []).length;
+
+    if (bar) bar.classList.toggle('show', totalSelected > 0);
+    if (countText) countText.innerText = totalSelected;
+    if (delCount) delCount.innerText = totalSelected;
+    if (selAllBtn) {
+        const showSelectAllFiltered = totalFiltered > totalSelected;
+        selAllBtn.style.display = showSelectAllFiltered ? 'inline-block' : 'none';
+        selAllBtn.innerHTML = `<i class="fa-solid fa-check-double me-1"></i>Pilih Semua Filter (${totalFiltered})`;
+    }
+
+    const bcCount = document.getElementById('selectedBarcodeCount');
+    if (bcCount) bcCount.innerText = totalSelected;
+}
+
+function hapusDataMassal(sheetName) {
+    const ids = Array.from(window.selectedRowIds);
+    if (ids.length === 0) {
+        return Swal.fire('Belum Ada Item Ditandai', 'Centang kotak di sisi kiri baris data yang ingin Anda hapus terlebih dahulu.', 'info');
+    }
+
+    const idSet = new Set(ids);
+    const matchedRows = (window.currentTableRawData || []).filter(r => idSet.has(String(r.id)));
+    const getLabel = (r) => r.nama || r.judul_buku || r.nama_obat || r.nama_sesi || r.username || r.nis || `ID ${r.id}`;
+    const previewList = matchedRows.slice(0, 5).map(r => `• ${escapeHtml(getLabel(r))}${r.kelas ? ` (${escapeHtml(r.kelas)})` : ''}`).join('<br>');
+    const moreText = matchedRows.length > 5 ? `<br><i>...dan ${matchedRows.length - 5} data lainnya</i>` : '';
+
+    let selfWarning = '';
+    if (sheetName === 'Users' && currentUser) {
+        const includesSelf = matchedRows.some(r => String(r.username) === String(currentUser.username));
+        if (includesSelf) {
+            selfWarning = `<div class="alert alert-warning py-2 px-3 small mt-2 mb-0 text-start"><b>Perhatian:</b> Akun yang sedang Anda gunakan (<b>${escapeHtml(currentUser.username)}</b>) ikut ditandai untuk dihapus!</div>`;
+        }
+    }
+
+    Swal.fire({
+        title: `Hapus ${ids.length} data terpilih?`,
+        html: `<div class="text-start small">Data yang sudah dihapus tidak dapat dikembalikan:<div class="p-2 bg-light rounded border mt-2">${previewList || '-'}${moreText}</div>${selfWarning}</div>`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#ef4444',
+        confirmButtonText: `<i class="fa-solid fa-trash-can me-1"></i> Ya, Hapus ${ids.length} Data`,
+        cancelButtonText: 'Batal'
+    }).then(result => {
+        if (result.isConfirmed) {
+            startLoading(`Menghapus ${ids.length} data...`);
+            panggilBackend('bulkDeleteData', { sheetName: sheetName, ids: ids }).then(res => {
+                endLoading();
+                if (res.success) {
+                    ids.forEach(id => window.selectedRowIds.delete(id));
+                    Swal.fire('Terhapus', res.message, 'success');
+                    fetchData(sheetName, window.currentTableCols);
+                } else {
+                    Swal.fire('Gagal', res.message, 'error');
+                }
+            }).catch(err => {
+                endLoading();
+                Swal.fire('Error', String(err), 'error');
+            });
+        }
+    });
+}
+
+// ==============================================================
+// CETAK BARCODE BATANG BUKU (SATUAN / TERPILIH LINTAS HALAMAN / SEMUA)
+// ==============================================================
 function printSelectedBookBarcodes() {
-    const checkedIndices = Array.from(document.querySelectorAll('.book-select-cb:checked')).map(cb => parseInt(cb.value, 10));
-    if (checkedIndices.length === 0) {
+    const ids = Array.from(window.selectedRowIds);
+    if (ids.length === 0) {
         return Swal.fire('Pilih Buku Terlebih Dahulu', 'Centang kotak di sisi kiri baris buku yang ingin dicetak barcodenya, atau pilih opsi "Cetak Semua Barcode".', 'info');
     }
-    const books = checkedIndices.map(i => window.currentTableData[i]).filter(Boolean);
+    const idSet = new Set(ids);
+    const books = (window.currentTableRawData || []).filter(b => idSet.has(String(b.id)));
+    if (books.length === 0) {
+        return Swal.fire('Info', 'Buku yang ditandai tidak ditemukan.', 'info');
+    }
     openBarcodePrintOptions(books);
 }
 
@@ -3319,8 +3575,6 @@ function renderPerpusUnifiedScanner() {
                     <i class="fa-solid fa-camera me-1"></i> Aktifkan Kamera
                 </button>
             </div>
-
-            <!-- 4 MODE OPERASI PERPUSTAKAAN -->
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <button class="mode-pill-btn ${perpusScanState.mode === 'cek' ? 'active' : ''}" id="tabMode-cek" onclick="switchPerpusScanMode('cek')">
                     <i class="fa-solid fa-magnifying-glass me-1"></i> 1. Cek Info (Buku / Kartu)
@@ -3335,14 +3589,10 @@ function renderPerpusUnifiedScanner() {
                     <i class="fa-solid fa-door-open me-1"></i> 4. Catat Kunjungan
                 </button>
             </div>
-
-            <!-- PANEL KAMERA (OPSIONAL TOGGLE) -->
             <div id="perpusCamWrapper" class="mb-3 text-center" style="display:none;">
                 <div id="reader" style="width: 100%; max-width: 420px; margin: 0 auto; border-radius:14px; overflow:hidden; border: 2px solid #cbd5e1;"></div>
                 <small class="text-muted d-block mt-2">Arahkan Barcode Batang Buku (No. Induk) atau QR/Barcode Kartu Pelajar ke kotak kamera.</small>
             </div>
-
-            <!-- OPSI KONTEKSTUAL PER MODE -->
             <div id="perpusModeConfig" class="mb-3">
                 <div id="cfgPinjam" style="display:none;" class="p-3 bg-light rounded-3 border">
                     <div class="row g-2 align-items-center">
@@ -3359,7 +3609,6 @@ function renderPerpusUnifiedScanner() {
                         </div>
                     </div>
                 </div>
-
                 <div id="cfgKunjungan" style="display:none;" class="p-3 bg-light rounded-3 border">
                     <div class="row g-2">
                         <div class="col-md-7">
@@ -3373,16 +3622,12 @@ function renderPerpusUnifiedScanner() {
                     </div>
                 </div>
             </div>
-
-            <!-- INPUT SCANNER USB / RFID / MANUAL -->
             <div class="input-group shadow-sm">
                 <span class="input-group-text bg-white border-end-0 text-primary"><i class="fa-solid fa-qrcode"></i></span>
                 <input type="text" id="perpusScanInput" class="form-control scan-input border-start-0 text-start" placeholder="Scan Barcode Buku / Kartu Pelajar lalu tekan Enter..." autofocus autocomplete="off" onkeyup="if(event.key==='Enter') processPerpusScanValue(this.value)">
                 <button class="btn btn-primary px-4" onclick="processPerpusScanValue(document.getElementById('perpusScanInput').value)"><i class="fa-solid fa-arrow-right me-1"></i> Proses</button>
             </div>
         </div>
-
-        <!-- PANEL HASIL SCAN & AKSI CEPAT -->
         <div id="perpusScanOutput">
             <div class="inner-card text-center py-5 text-muted shadow-sm">
                 <i class="fa-solid fa-barcode fa-3x mb-3 text-primary opacity-50"></i>
@@ -3391,7 +3636,6 @@ function renderPerpusUnifiedScanner() {
             </div>
         </div>
     `;
-
     switchPerpusScanMode(perpusScanState.mode || 'cek');
 }
 
@@ -3473,7 +3717,6 @@ function processPerpusScanValue(rawVal) {
 
     const mode = perpusScanState.mode;
 
-    // MODE 4: CATAT KUNJUNGAN
     if (mode === 'kunjungan') {
         const tujuan = document.getElementById('scanTujuanSelect').value;
         const ket = document.getElementById('scanTujuanKet').value.trim();
@@ -3499,7 +3742,6 @@ function processPerpusScanValue(rawVal) {
         return;
     }
 
-    // MODE 2: PINJAM BUKU (2 LANGKAH SINKRON)
     if (mode === 'pinjam') {
         if (!perpusScanState.lockedSiswa) {
             panggilBackend('lookupPerpusBarcode', { code: code }).then(res => {
@@ -3549,7 +3791,6 @@ function processPerpusScanValue(rawVal) {
         return;
     }
 
-    // MODE 1 (CEK INFO) & MODE 3 (KEMBALI / PERPANJANG)
     panggilBackend('lookupPerpusBarcode', { code: code }).then(res => {
         if (!res.success) {
             lastPerpusScanResult = null;
@@ -3607,13 +3848,11 @@ function renderPerpusScanCard() {
                         <svg id="scanPreviewBarcode"></svg>
                     </div>
                 </div>
-
                 <div class="row g-2 mb-3">
                     <div class="col-4"><div class="p-2 bg-light rounded-3 text-center"><div class="small text-muted fw-bold">TOTAL STOK</div><div class="fs-4 fw-bold text-dark">${s.total_stok}</div></div></div>
                     <div class="col-4"><div class="p-2 bg-warning bg-opacity-10 rounded-3 text-center"><div class="small text-warning fw-bold">DIPINJAM</div><div class="fs-4 fw-bold text-warning">${s.sedang_dipinjam}</div></div></div>
                     <div class="col-4"><div class="p-2 bg-success bg-opacity-10 rounded-3 text-center"><div class="small text-success fw-bold">TERSEDIA</div><div class="fs-4 fw-bold text-success">${s.stok_tersedia}</div></div></div>
                 </div>
-
                 <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-2">
                     <h6 class="fw-bold text-dark mb-0"><i class="fa-solid fa-users text-primary me-2"></i>Daftar Peminjam Aktif (${filteredBorrowers.length})</h6>
                     <div class="d-flex gap-2 align-items-center">
@@ -3667,7 +3906,6 @@ function renderPerpusScanCard() {
                         <button class="btn btn-sm btn-outline-dark" onclick="printPerpusScanResult()"><i class="fa-solid fa-print me-1"></i>Cetak Kartu Pinjaman</button>
                     </div>
                 </div>
-
                 <h6 class="fw-bold text-dark mb-2"><i class="fa-solid fa-book-open-reader text-primary me-2"></i>Buku Sedang Dipinjam</h6>
                 <div class="table-scroll-box" style="max-height: 38vh;">
                     <table class="table table-compact table-hover align-middle mb-0">
@@ -3799,8 +4037,114 @@ function submitQuickKunjungan() {
 }
 
 // ==============================================================
-// FUNGSI EKSPOR EXCEL, PREVIEW DATA & IMPOR MASSAL (.xlsx)
+// TEMPLATE IMPOR, EKSPOR EXCEL, PREVIEW & IMPOR MASSAL (.xlsx/.csv)
 // ==============================================================
+function getTemplateCols(sheetName) {
+    return TABLE_DEFINITIONS[sheetName] ? TABLE_DEFINITIONS[sheetName].slice() : ['id', ...(window.currentTableCols || [])];
+}
+
+function triggerFileDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }, 150);
+}
+
+// Download Template Excel (.xlsx): Sheet 1 bersih siap isi & upload, Sheet 2 berisi Contoh & Petunjuk
+window.downloadImportTemplateExcel = function(sheetName) {
+    if (typeof XLSX === 'undefined') {
+        return Swal.fire('Error', 'Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
+    }
+    const cols = getTemplateCols(sheetName);
+    const info = TABLE_TEMPLATE_INFO[sheetName] || { example: {}, notes: {} };
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1: Header bersih siap diisi (diformat Text pada kolom kode/nomor)
+    const wsData = XLSX.utils.aoa_to_sheet([cols]);
+    wsData['!cols'] = cols.map(c => ({ wch: Math.max(14, c.length + 5) }));
+    // Siapkan 30 baris kosong berformat Teks pada kolom NIS/UID/No HP/No Induk agar 0 di depan tidak terpotong di Excel
+    for (let r = 1; r <= 30; r++) {
+        cols.forEach((c, ci) => {
+            if (TEXT_FORMAT_COLUMNS.has(c)) {
+                const ref = XLSX.utils.encode_cell({ r: r, c: ci });
+                wsData[ref] = { t: 's', v: '', z: '@' };
+            }
+        });
+    }
+    wsData['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: 30, c: cols.length - 1 } });
+    XLSX.utils.book_append_sheet(wb, wsData, sheetName.substring(0, 31));
+
+    // Sheet 2: Contoh Pengisian & Petunjuk
+    const exRow = cols.map(c => info.example[c] !== undefined ? String(info.example[c]) : '');
+    const guideAoa = [
+        ['PANDUAN IMPOR TEMPLATE - ' + sheetName.toUpperCase()],
+        ['1. Isi data Anda pada tab PERTAMA (' + sheetName.substring(0, 31) + ') mulai baris 2. Jangan mengubah urutan / ejaan nama kolom di baris 1.'],
+        ['2. Kolom id boleh dikosongkan untuk menambah data baru (ID dibuat otomatis oleh sistem). Isi id hanya jika ingin mengupdate data lama.'],
+        ['3. Kolom NIS, UID, No HP, No Induk, ID Buku, dan No Klasifikasi wajib berformat Teks agar angka 0 di depan tidak hilang.'],
+        [''],
+        ['CONTOH PENGISIAN (Jangan diimpor langsung; lihat saja sebagai acuan):'],
+        cols,
+        exRow,
+        [''],
+        ['KETERANGAN SETIAP KOLOM:'],
+        ['NAMA KOLOM', 'KETERANGAN / FORMAT VALID']
+    ];
+    cols.forEach(c => {
+        guideAoa.push([c, info.notes[c] || 'Isi sesuai data sekolah.']);
+    });
+    const wsGuide = XLSX.utils.aoa_to_sheet(guideAoa);
+    wsGuide['!cols'] = [{ wch: 26 }, { wch: 70 }, ...cols.slice(2).map(c => ({ wch: Math.max(14, c.length + 4) }))];
+    XLSX.utils.book_append_sheet(wb, wsGuide, 'Contoh & Petunjuk');
+
+    XLSX.writeFile(wb, `Template_Impor_${sheetName}.xlsx`);
+};
+
+// Download Template CSV (.csv) UTF-8 — kompatibel untuk Impor di Aplikasi maupun langsung di Supabase Table Editor
+window.downloadImportTemplateCsv = function(sheetName) {
+    const cols = getTemplateCols(sheetName);
+    const info = TABLE_TEMPLATE_INFO[sheetName] || { example: {} };
+    const escCsv = (val) => {
+        const s = String(val === undefined || val === null ? '' : val);
+        return (s.includes(',') || s.includes('"') || s.includes('\n')) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const headerLine = cols.map(escCsv).join(',');
+    const sampleLine = cols.map(c => escCsv(info.example[c] !== undefined ? info.example[c] : '')).join(',');
+
+    Swal.fire({
+        title: `Download Template CSV (${sheetName})`,
+        html: `<div class="text-start small">Pilih isi file CSV yang ingin diunduh:<br><br>
+            <div class="form-check mb-2">
+                <input class="form-check-input" type="radio" name="csvTplMode" id="csvTplEmpty" value="empty" checked>
+                <label class="form-check-label" for="csvTplEmpty"><b>Header saja (kosong)</b> — siap diisi dan langsung diunggah</label>
+            </div>
+            <div class="form-check">
+                <input class="form-check-input" type="radio" name="csvTplMode" id="csvTplSample" value="sample">
+                <label class="form-check-label" for="csvTplSample"><b>Header + 1 baris contoh</b> (hapus baris contoh sebelum upload)</label>
+            </div>
+            <div class="alert alert-info py-2 px-3 mt-3 mb-0">
+                <b>Tips:</b> Untuk mengedit CSV tanpa memotong angka <code>0</code> di depan UID/No HP, gunakan <b>Google Sheets</b> (bukan double-click di Microsoft Excel), atau gunakan <b>Template Excel (.xlsx)</b>.
+            </div>
+        </div>`,
+        showCancelButton: true,
+        confirmButtonText: '<i class="fa-solid fa-download me-1"></i> Unduh CSV',
+        cancelButtonText: 'Batal',
+        confirmButtonColor: '#2563eb'
+    }).then(res => {
+        if (!res.isConfirmed) return;
+        const modeEl = document.querySelector('input[name="csvTplMode"]:checked');
+        const withSample = modeEl && modeEl.value === 'sample';
+        const content = '\uFEFF' + headerLine + '\n' + (withSample ? sampleLine + '\n' : '');
+        const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+        triggerFileDownload(blob, `Template_Impor_${sheetName}.csv`);
+    });
+};
+
 window.exportDataExcel = function(sheetName) {
     if (typeof XLSX === 'undefined') {
         return Swal.fire('Error', 'Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
@@ -3824,7 +4168,7 @@ window.exportDataExcel = function(sheetName) {
     const ws = XLSX.utils.json_to_sheet(exportData, { header: cols });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, sheetName.substring(0, 31));
-    XLSX.writeFile(wb, `${sheetName}_Data_Template.xlsx`);
+    XLSX.writeFile(wb, `${sheetName}_Data_Export.xlsx`);
 };
 
 window.previewGlobalData = function(sheetName) {
@@ -3855,6 +4199,7 @@ window.previewGlobalData = function(sheetName) {
     });
 };
 
+// Mendukung Upload Excel (.xlsx / .xls) maupun CSV (.csv) dengan menjaga angka 0 di depan
 function importDataExcel(event, sheetName) {
     const file = event.target.files[0];
     if (!file) return;
@@ -3863,11 +4208,18 @@ function importDataExcel(event, sheetName) {
         return Swal.fire('Error', 'Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
     }
 
+    const isCsv = /\.csv$/i.test(file.name);
     const reader = new FileReader();
     reader.onload = function(e) {
         try {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
+            let workbook;
+            if (isCsv) {
+                const rawText = String(e.target.result || '').replace(/^\uFEFF/, '');
+                workbook = XLSX.read(rawText, { type: 'string', raw: true });
+            } else {
+                const data = new Uint8Array(e.target.result);
+                workbook = XLSX.read(data, { type: 'array' });
+            }
             const firstSheetName = workbook.SheetNames[0];
             const worksheet = workbook.Sheets[firstSheetName];
 
@@ -3875,19 +4227,19 @@ function importDataExcel(event, sheetName) {
 
             if (jsonData.length === 0) {
                 event.target.value = "";
-                return Swal.fire('Error', 'File Excel kosong atau format tabel tidak sesuai.', 'error');
+                return Swal.fire('File Kosong', 'File impor kosong atau format tabel tidak sesuai. Gunakan tombol Impor → Download Template Excel/CSV terlebih dahulu.', 'error');
             }
 
             Swal.fire({
-                title: `Impor ${jsonData.length} baris data?`,
-                html: `Pastikan header (baris 1) Excel sesuai dengan Template yang Anda Ekspor.<br><br><b>Fitur Cerdas (Excel):</b><br>- ID yang sudah ada akan <b>Diupdate</b> otomatis.<br>- ID yang kosong/baru akan <b>Ditambahkan</b>.`,
+                title: `Impor ${jsonData.length} baris ke ${sheetName}?`,
+                html: `<div class="text-start small">Pastikan header (baris 1) sesuai dengan Template.<br><br><b>Fitur Cerdas Impor:</b><br>- ID yang sudah ada akan <b>Diupdate</b> otomatis.<br>- ID yang kosong/baru akan <b>Ditambahkan</b> dengan ID unik.<br>- Angka <code>0</code> di depan NIS/UID/No HP tetap terjaga.<br>- Kolom kosong otomatis dirapikan tanpa error <code>DATA INCOMPATIBLE</code>.</div>`,
                 icon: 'question',
                 showCancelButton: true,
-                confirmButtonText: '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Upload & Proses',
+                confirmButtonText: '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Upload &amp; Proses',
                 confirmButtonColor: '#10b981'
             }).then(res => {
                 if (res.isConfirmed) {
-                    startLoading('Mengimpor data Excel massal...');
+                    startLoading('Mengimpor data massal...');
                     panggilBackend('bulkSaveData', { sheetName: sheetName, dataArray: jsonData }).then(saveRes => {
                         endLoading();
                         if (saveRes.success) {
@@ -3904,15 +4256,16 @@ function importDataExcel(event, sheetName) {
                 event.target.value = "";
             });
         } catch (error) {
-            Swal.fire('Error', 'Gagal membaca file Excel. Pastikan formatnya .xlsx atau .xls', 'error');
+            Swal.fire('Error', 'Gagal membaca file. Pastikan formatnya .xlsx, .xls, atau .csv', 'error');
             event.target.value = "";
         }
     };
-    reader.readAsArrayBuffer(file);
+    if (isCsv) reader.readAsText(file, 'UTF-8');
+    else reader.readAsArrayBuffer(file);
 }
 
 // ==============================================================
-// GENERIC TABLE COMPONENT + FILTER, PAGINATION & SINGLE-VIEWPORT
+// GENERIC TABLE COMPONENT + FILTER, BULK DELETE & PAGINATION
 // ==============================================================
 function buildFilterToolbarHtml(sheetName, title) {
     const isAdmin = currentUser && currentUser.role !== 'Siswa';
@@ -3923,21 +4276,16 @@ function buildFilterToolbarHtml(sheetName, title) {
     const showAgamaFilter = isAdmin && isSiswaTable;
     const showDateFilter = Boolean(TABLE_DATE_COLUMN_MAP[sheetName]);
 
-    const kelasLabel = isPerpusBuku
-        ? 'Kelas Peminjam'
-        : (isSholatJadwal ? 'Kelas Target' : 'Filter Kelas');
-    const kelasAllOpt = '-- Semua Kelas --';
+    const kelasLabel = isPerpusBuku ? 'Kelas Peminjam' : (isSholatJadwal ? 'Kelas Target' : 'Filter Kelas');
 
     let controlsHtml = '';
     if (showKelasFilter) {
-        const kColCls = (showDateFilter || showAgamaFilter || (isSholatJadwal && isAdmin))
-            ? 'col-6 col-md-2'
-            : 'col-12 col-md-3';
+        const kColCls = (showDateFilter || showAgamaFilter || (isSholatJadwal && isAdmin)) ? 'col-6 col-md-2' : 'col-12 col-md-3';
         controlsHtml += `
             <div class="${kColCls}">
                 <label class="form-label fw-bold text-secondary"><i class="fa-solid fa-chalkboard-user text-primary me-1"></i>${kelasLabel}</label>
                 <select id="tblFilterKelas" class="form-select form-select-sm bg-white" onchange="onTableFilterChange('${sheetName}')">
-                    <option value="">${kelasAllOpt}</option>
+                    <option value="">-- Semua Kelas --</option>
                 </select>
             </div>`;
     }
@@ -4005,7 +4353,26 @@ function buildFilterToolbarHtml(sheetName, title) {
             <div class="row g-2 align-items-end">${controlsHtml}</div>
             <div class="mt-1 d-flex justify-content-between align-items-center flex-wrap gap-1 text-muted" style="font-size:0.72rem;">
                 <span id="tblFilterInfo">Menyiapkan filter...</span>
-                <span class="text-secondary d-none d-md-inline"><i class="fa-solid fa-arrows-left-right me-1"></i>Geser tabel ke samping bila kolom banyak — header &amp; kolom Aksi tetap terkunci.</span>
+                <span class="text-secondary d-none d-md-inline"><i class="fa-solid fa-arrows-left-right me-1"></i>Centang kotak untuk hapus massal • header &amp; kolom Aksi terkunci.</span>
+            </div>
+        </div>`;
+}
+
+function buildBulkActionBarHtml(sheetName) {
+    if (!currentUser || currentUser.role === 'Siswa') return '';
+    const extraBarcode = (sheetName === 'Perpus_Buku')
+        ? `<button type="button" class="btn btn-sm btn-dark py-0 px-2" onclick="printSelectedBookBarcodes()"><i class="fa-solid fa-barcode me-1"></i>Cetak Barcode</button>`
+        : '';
+    return `
+        <div id="bulkActionBar" class="bulk-action-bar">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span><i class="fa-solid fa-check-square text-danger me-1"></i><b id="bulkSelectedCount">0</b> data ditandai</span>
+                <button type="button" id="btnSelectAllFiltered" class="btn btn-sm btn-outline-primary py-0 px-2" onclick="selectAllFilteredRows()" style="display:none;"></button>
+                <button type="button" class="btn btn-sm btn-outline-secondary py-0 px-2" onclick="clearSelectedRows()"><i class="fa-solid fa-xmark me-1"></i>Batal Tandai</button>
+            </div>
+            <div class="d-flex align-items-center gap-1 flex-wrap">
+                ${extraBarcode}
+                <button type="button" class="btn btn-sm btn-danger py-0 px-2 fw-semibold" onclick="hapusDataMassal('${sheetName}')"><i class="fa-solid fa-trash-can me-1"></i>Hapus Terpilih (<span id="bulkDeleteBtnCount">0</span>)</button>
             </div>
         </div>`;
 }
@@ -4107,7 +4474,6 @@ function applyTableFilters(sheetName) {
     const dateKey = TABLE_DATE_COLUMN_MAP[sheetName] || '';
 
     const filtered = raw.filter(row => {
-        // 1. Filter Kelas
         if (kNorm) {
             if (sheetName === 'Perpus_Buku') {
                 const borrowers = Array.isArray(row._peminjam_aktif) ? row._peminjam_aktif : [];
@@ -4119,7 +4485,6 @@ function applyTableFilters(sheetName) {
             }
         }
 
-        // 1b. Filter Hari (khusus Sholat_Jadwal)
         if (sheetName === 'Sholat_Jadwal' && f.hari) {
             if (f.hari === 'Setiap Hari') {
                 const rh = normStr(row.hari);
@@ -4129,7 +4494,6 @@ function applyTableFilters(sheetName) {
             }
         }
 
-        // 2. Filter Agama (khusus tabel Siswa)
         if (sheetName === 'Siswa' && f.agama) {
             const ag = String(row.agama || '').trim();
             if (f.agama === '__non_islam__') {
@@ -4141,7 +4505,6 @@ function applyTableFilters(sheetName) {
             }
         }
 
-        // 3. Filter Rentang Tanggal
         if (dateKey && (f.startDate || f.endDate)) {
             if (sheetName === 'Sholat_Izin') {
                 if (!isDateOverlapRange(row.tgl_mulai, row.tgl_selesai, f.startDate, f.endDate)) return false;
@@ -4156,7 +4519,6 @@ function applyTableFilters(sheetName) {
             }
         }
 
-        // 4. Filter Pencarian Bebas
         if (qNorm) {
             const hit = cols.some(c => normStr(row[c]).includes(qNorm));
             if (!hit) return false;
@@ -4194,6 +4556,10 @@ function renderGenericTable(sheetName, columns, title) {
         const keepSize = tableFilterState.pageSize || 10;
         tableFilterState = { sheetName: sheetName, kelas: '', hari: '', agama: '', startDate: '', endDate: '', search: '', page: 1, pageSize: keepSize };
     }
+    if (window.selectedSheetName !== sheetName) {
+        window.selectedRowIds = new Set();
+        window.selectedSheetName = sheetName;
+    }
     window.currentTableTitle = title;
 
     let canAdd = true;
@@ -4206,7 +4572,7 @@ function renderGenericTable(sheetName, columns, title) {
     let barcodePrintBtn = (currentUser.role !== 'Siswa' && sheetName === 'Perpus_Buku') ? `
         <div class="dropdown d-inline-block">
             <button class="btn btn-sm btn-dark px-3 shadow-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="fa-solid fa-barcode me-1"></i> Cetak Barcode
+                <i class="fa-solid fa-barcode me-1"></i> Barcode
             </button>
             <ul class="dropdown-menu shadow border-0" style="border-radius: 12px; font-size: 0.85rem;">
                 <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="printSelectedBookBarcodes()"><i class="fa-solid fa-check-double text-primary me-2"></i> Cetak Terpilih (<span id="selectedBarcodeCount">0</span>)</a></li>
@@ -4227,8 +4593,19 @@ function renderGenericTable(sheetName, columns, title) {
                 <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="exportDataExcel('${sheetName}')"><i class="fa-solid fa-file-excel text-success me-2"></i> Download Excel (.xlsx)</a></li>
             </ul>
         </div>
-        <button class="btn btn-sm btn-warning px-3 shadow-sm text-dark fw-medium" onclick="document.getElementById('importExcelFile').click()" title="Upload Excel Massal"><i class="fa-solid fa-upload me-1"></i> Impor</button>
-        <input type="file" id="importExcelFile" accept=".xlsx, .xls" style="display:none;" onchange="importDataExcel(event, '${sheetName}')">
+        <div class="dropdown d-inline-block">
+            <button class="btn btn-sm btn-warning px-3 shadow-sm text-dark fw-medium dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Impor Massal & Download Template">
+                <i class="fa-solid fa-upload me-1"></i> Impor
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0" style="border-radius: 12px; font-size: 0.85rem;">
+                <li><a class="dropdown-item py-2 fw-semibold" href="javascript:void(0)" onclick="document.getElementById('importExcelFile').click()"><i class="fa-solid fa-file-arrow-up text-primary me-2"></i> Upload File (.xlsx / .xls / .csv)</a></li>
+                <li><hr class="dropdown-divider my-1"></li>
+                <li><h6 class="dropdown-header py-1" style="font-size:0.7rem;">DOWNLOAD TEMPLATE IMPOR</h6></li>
+                <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="downloadImportTemplateExcel('${sheetName}')"><i class="fa-solid fa-file-excel text-success me-2"></i> Template Excel (.xlsx) + Petunjuk</a></li>
+                <li><a class="dropdown-item py-2" href="javascript:void(0)" onclick="downloadImportTemplateCsv('${sheetName}')"><i class="fa-solid fa-file-csv text-info me-2"></i> Template CSV (.csv)</a></li>
+            </ul>
+        </div>
+        <input type="file" id="importExcelFile" accept=".xlsx, .xls, .csv" style="display:none;" onchange="importDataExcel(event, '${sheetName}')">
     ` : `<button class="btn btn-sm btn-outline-dark px-3 shadow-sm" onclick="printTableData('${sheetName}', '${escapeHtml(title)}')"><i class="fa-solid fa-print me-1"></i> Cetak</button>`;
 
     let quickKunjunganBar = (currentUser.role !== 'Siswa' && sheetName === 'Perpus_Kunjungan') ? `
@@ -4276,6 +4653,7 @@ function renderGenericTable(sheetName, columns, title) {
                 <div class="d-flex gap-1 flex-wrap">${adminTools} ${addBtnHtml}</div>
             </div>
             ${buildFilterToolbarHtml(sheetName, title)}
+            ${buildBulkActionBarHtml(sheetName)}
             <div class="table-scroll-box" id="tableContainer"><div class="text-center py-5"><div class="spinner-border text-primary"></div></div></div>
             <div class="table-pagination-bar" id="tablePaginationBar"></div>
         </div>`;
@@ -4285,10 +4663,17 @@ function renderGenericTable(sheetName, columns, title) {
 function fetchData(sheetName, columns) {
     panggilBackend('getAllData', { sheetName: sheetName, user: currentUser }).then(res => {
         if (!document.getElementById('tableContainer')) return;
-        if(res.success) {
+        if (res.success) {
             window.currentTableCols = columns;
             window.currentTableRawData = res.data || [];
             window.currentSheetHeaders = res.headers;
+
+            // Buang ID pilihan yang sudah tidak ada di database
+            const validIds = new Set(window.currentTableRawData.map(r => String(r.id)));
+            Array.from(window.selectedRowIds).forEach(id => {
+                if (!validIds.has(id)) window.selectedRowIds.delete(id);
+            });
+
             if (sheetName === 'Perpus_Buku') cachedPerpusBooks = res.data || [];
             if (sheetName === 'Sholat_Jadwal') sholatSchedules = res.data || [];
             const kSelect = document.getElementById('tblFilterKelas');
@@ -4307,11 +4692,10 @@ function fetchData(sheetName, columns) {
 }
 
 function buildTable(data, columns, sheetName) {
-    const isPerpusBukuAdmin = (sheetName === 'Perpus_Buku' && currentUser.role !== 'Siswa');
+    const isAdmin = (currentUser && currentUser.role !== 'Siswa');
     const isPerpusBuku = (sheetName === 'Perpus_Buku');
-    const isIzinPulangAdmin = (sheetName === 'Izin_Pulang' && currentUser.role !== 'Siswa');
+    const isIzinPulangAdmin = (sheetName === 'Izin_Pulang' && isAdmin);
 
-    // Hitung pagination (baris yang tampil di layar) — cetak/ekspor tetap memakai `window.currentTableData` penuh!
     const totalRows = data.length;
     const rawPageSize = (tableFilterState.sheetName === sheetName) ? tableFilterState.pageSize : 10;
     const isShowAll = (rawPageSize === 'all');
@@ -4325,27 +4709,30 @@ function buildTable(data, columns, sheetName) {
     const startIdx = isShowAll ? 0 : (curPage - 1) * pageSize;
     const endIdx = isShowAll ? totalRows : Math.min(totalRows, startIdx + pageSize);
     const pageRows = data.slice(startIdx, endIdx);
+    window.currentPageRowIds = pageRows.map(r => String(r.id));
 
     let html = `<table class="table table-compact table-hover align-middle mb-0"><thead><tr>`;
-    if (isPerpusBukuAdmin) {
-        html += `<th style="width:34px;" class="text-center"><input type="checkbox" class="form-check-input" title="Pilih Semua di Halaman Ini" onchange="toggleSelectAllBooks(this)"></th>`;
+    if (isAdmin) {
+        html += `<th style="width:34px;" class="text-center"><input type="checkbox" id="selectAllPageCb" class="form-check-input" title="Tandai semua di halaman ini" onchange="toggleSelectAllPage(this)"></th>`;
     }
     html += `<th class="text-center" style="width:38px;">NO</th>`;
     columns.forEach(col => { html += `<th>${col.toUpperCase().replace(/_/g, ' ')}</th>`; });
     if (isPerpusBuku) html += `<th>STATUS STOK</th>`;
     if (isIzinPulangAdmin) html += `<th>STATUS DISPENSASI</th>`;
-    if (currentUser.role !== 'Siswa') html += `<th class="text-center col-aksi" style="width:140px;">Aksi</th>`;
+    if (isAdmin) html += `<th class="text-center col-aksi" style="width:140px;">Aksi</th>`;
     html += `</tr></thead><tbody>`;
 
     if (pageRows.length === 0) {
-        let colspan = 1 + columns.length + (isPerpusBukuAdmin ? 1 : 0) + (isPerpusBuku ? 1 : 0) + (isIzinPulangAdmin ? 1 : 0) + (currentUser.role !== 'Siswa' ? 1 : 0);
+        let colspan = 1 + columns.length + (isAdmin ? 2 : 0) + (isPerpusBuku ? 1 : 0) + (isIzinPulangAdmin ? 1 : 0);
         html += `<tr><td colspan="${colspan}" class="text-center text-muted py-5 bg-white border-0">Belum ada data yang sesuai filter.</td></tr>`;
     } else {
         pageRows.forEach((row, localIdx) => {
             const globalIdx = startIdx + localIdx;
-            html += `<tr>`;
-            if (isPerpusBukuAdmin) {
-                html += `<td class="text-center"><input type="checkbox" class="form-check-input book-select-cb" value="${globalIdx}" onchange="updateSelectedBarcodeCount()"></td>`;
+            const rowIdStr = String(row.id);
+            const isChecked = isAdmin && window.selectedRowIds.has(rowIdStr);
+            html += `<tr class="${isChecked ? 'row-selected' : ''}">`;
+            if (isAdmin) {
+                html += `<td class="text-center"><input type="checkbox" class="form-check-input row-select-cb" value="${escapeHtml(rowIdStr)}" ${isChecked ? 'checked' : ''} onchange="toggleRowSelect(this)" title="Tandai baris ini"></td>`;
             }
             html += `<td class="text-center text-muted fw-semibold">${globalIdx + 1}</td>`;
 
@@ -4420,17 +4807,17 @@ function buildTable(data, columns, sheetName) {
                 }
             }
 
-            if (currentUser.role !== 'Siswa') {
+            if (isAdmin) {
                 const extraPerpusBukuBtn = isPerpusBuku
                     ? `<button class="btn btn-light btn-sm shadow-sm text-dark border me-1" onclick="printSingleBookBarcode(${globalIdx})" title="Cetak Barcode Buku"><i class="fa-solid fa-barcode"></i></button>`
                     : '';
                 const isActiveLoan = (sheetName === 'Perpus_Sirkulasi' && !String(row.status || '').toLowerCase().includes('kembali'));
                 const extraLoanBtn = isActiveLoan
-                    ? `<button class="btn btn-light btn-sm shadow-sm text-success border me-1" onclick="aksiCepatSirkulasi('${row.id}', 'kembali')" title="Tandai Dikembalikan"><i class="fa-solid fa-check"></i></button>`
+                    ? `<button class="btn btn-light btn-sm shadow-sm text-success border me-1" onclick="aksiCepatSirkulasi('${escapeHtml(rowIdStr)}', 'kembali')" title="Tandai Dikembalikan"><i class="fa-solid fa-check"></i></button>`
                     : '';
                 const isPendingIzin = (sheetName === 'Izin_Pulang' && !String(row.status_approval || '').toLowerCase().includes('setuju'));
                 const extraApproveIzinBtn = isPendingIzin
-                    ? `<button class="btn btn-light btn-sm shadow-sm text-success border me-1" onclick="aksiCepatApproveIzin('${row.id}', ${globalIdx})" title="Setujui Cepat"><i class="fa-solid fa-check"></i></button>`
+                    ? `<button class="btn btn-light btn-sm shadow-sm text-success border me-1" onclick="aksiCepatApproveIzin('${escapeHtml(rowIdStr)}', ${globalIdx})" title="Setujui Cepat"><i class="fa-solid fa-check"></i></button>`
                     : '';
 
                 html += `<td class="text-center col-aksi" style="white-space:nowrap;">
@@ -4439,7 +4826,7 @@ function buildTable(data, columns, sheetName) {
                     ${extraApproveIzinBtn}
                     <button class="btn btn-light btn-sm shadow-sm text-info border me-1" onclick="previewRowByIndex(${globalIdx}, '${sheetName}')" title="Lihat Detail"><i class="fa-solid fa-eye"></i></button>
                     <button class="btn btn-light btn-sm shadow-sm text-primary border me-1" onclick="editRowByIndex('${sheetName}', '${columns.join(',')}', ${globalIdx})" title="Edit Data"><i class="fa-solid fa-pen-to-square"></i></button>
-                    <button class="btn btn-light btn-sm shadow-sm text-danger border" onclick="hapusData('${sheetName}', '${row.id}')" title="Hapus Data"><i class="fa-solid fa-trash-can"></i></button>
+                    <button class="btn btn-light btn-sm shadow-sm text-danger border" onclick="hapusData('${sheetName}', '${escapeHtml(rowIdStr)}')" title="Hapus Data"><i class="fa-solid fa-trash-can"></i></button>
                 </td>`;
             }
             html += `</tr>`;
@@ -4448,7 +4835,7 @@ function buildTable(data, columns, sheetName) {
     html += `</tbody></table>`;
     document.getElementById('tableContainer').innerHTML = html;
     renderTablePaginationBar(totalRows, startIdx, endIdx, curPage, totalPages, rawPageSize);
-    updateSelectedBarcodeCount();
+    updateSelectionUI();
 }
 
 window.previewRowByIndex = function(idx, sheetName) {
@@ -4545,15 +4932,12 @@ function populateStatSesiOptions() {
     const matchingHari = allJadwal.filter(s => hariMatches(s.hari, hari));
     const sourceList = matchingHari.length > 0 ? matchingHari : allJadwal;
 
-    // Gabungkan sesi yang memiliki nama_sesi sama pada hari tersebut
     const grouped = new Map();
     sourceList.forEach(s => {
         const nama = String(s.nama_sesi || '').trim();
         if (!nama) return;
         const key = normStr(nama);
-        if (!grouped.has(key)) {
-            grouped.set(key, { nama_sesi: nama, items: [] });
-        }
+        if (!grouped.has(key)) grouped.set(key, { nama_sesi: nama, items: [] });
         grouped.get(key).items.push(s);
     });
 
@@ -4649,9 +5033,7 @@ window.lihatDetailBelum = function(idx) {
 window.lihatDetailStatList = function(idx, kind = 'belum') {
     const row = (window.lastStatSholatData || [])[idx];
     if (!row) return;
-    let detail = [];
-    let title = '';
-    let emptyMsg = '';
+    let detail = [], title = '', emptyMsg = '';
     if (kind === 'terlambat') {
         detail = row.detail_terlambat || [];
         title = `Hadir (Terlambat) - ${row.kelas}`;
@@ -4896,11 +5278,8 @@ function handleSholatTvKeydown(e) {
             const finalCode = sholatDisplayState.buffer.trim();
             sholatDisplayState.buffer = '';
             if (tapZone) tapZone.classList.remove('reading');
-            if (finalCode.length >= 4) {
-                submitSholatTap(finalCode);
-            } else {
-                resetTvStatusPill();
-            }
+            if (finalCode.length >= 4) submitSholatTap(finalCode);
+            else resetTvStatusPill();
         }, 320);
     }
 }
@@ -4941,12 +5320,8 @@ function openManualNisSholat() {
         confirmButtonColor: '#2563eb',
         inputValidator: (val) => !val || !val.trim() ? 'Masukkan NIS terlebih dahulu!' : null
     }).then(res => {
-        if (res.isConfirmed && res.value) {
-            submitSholatTap(res.value.trim());
-        }
-        if (sholatDisplayState.tvMode && document.activeElement) {
-            document.activeElement.blur();
-        }
+        if (res.isConfirmed && res.value) submitSholatTap(res.value.trim());
+        if (sholatDisplayState.tvMode && document.activeElement) document.activeElement.blur();
     });
 }
 
@@ -4982,13 +5357,9 @@ function renderRecentSholatList() {
     }
     box.innerHTML = list.map(item => {
         let badgeHtml = `<span class="badge bg-success" style="font-size:0.66rem;">TEPAT WAKTU</span>`;
-        if (item.type === 'late') {
-            badgeHtml = `<span class="badge bg-warning text-dark" style="font-size:0.66rem;">TERLAMBAT</span>`;
-        } else if (item.type === 'berhalangan') {
-            badgeHtml = `<span class="badge" style="background:#7c3aed; color:#fff; font-size:0.66rem;">BERHALANGAN</span>`;
-        } else if (item.type === 'dup') {
-            badgeHtml = `<span class="badge bg-info text-dark" style="font-size:0.66rem;">SUDAH</span>`;
-        }
+        if (item.type === 'late') badgeHtml = `<span class="badge bg-warning text-dark" style="font-size:0.66rem;">TERLAMBAT</span>`;
+        else if (item.type === 'berhalangan') badgeHtml = `<span class="badge" style="background:#7c3aed; color:#fff; font-size:0.66rem;">BERHALANGAN</span>`;
+        else if (item.type === 'dup') badgeHtml = `<span class="badge bg-info text-dark" style="font-size:0.66rem;">SUDAH</span>`;
         return `
         <div class="d-flex justify-content-between align-items-center py-2 px-1 border-bottom gap-2">
             <div class="overflow-hidden">
@@ -5061,7 +5432,6 @@ function renderScannerUI(scanType, subtitle, icon) {
 
         document.getElementById('mainContent').innerHTML = `
             <div class="sholat-tv-wrapper">
-                <!-- BARIS ATAS: TANGGAL, JAM, SESI & TOMBOL KONTROL TV -->
                 <div class="alert alert-light border shadow-sm text-start d-flex flex-column flex-md-row justify-content-between align-items-md-center p-3 px-4 mb-0 flex-shrink-0" style="border-radius: 16px;">
                     <div class="mb-2 mb-md-0">
                         <div class="fw-bold text-dark" style="font-size: 0.96rem;"><i class="fa-regular fa-calendar-check text-primary me-2"></i><span id="liveDate">Memuat Tanggal...</span></div>
@@ -5081,8 +5451,6 @@ function renderScannerUI(scanType, subtitle, icon) {
                         </div>
                     </div>
                 </div>
-
-                <!-- BARIS UTAMA 2 KOLOM: KIRI (SCANNER + HASIL BESAR) | KANAN (ABSENSI TERBARU + FILTER KELAS) -->
                 <div class="row g-3 sholat-tv-body align-items-stretch">
                     <div class="col-lg-8 d-flex flex-column gap-3" style="min-height: 0;">
                         <div id="scanResult" style="display:none;" class="flex-shrink-0"></div>
@@ -5090,7 +5458,6 @@ function renderScannerUI(scanType, subtitle, icon) {
                             ${inputSectionHtml}
                         </div>
                     </div>
-
                     <div class="col-lg-4 d-flex flex-column" style="min-height: 0;">
                         <div class="inner-card shadow-sm border-0 h-100 d-flex flex-column" style="min-height: 0;">
                             <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom flex-shrink-0 gap-2">
@@ -5113,9 +5480,8 @@ function renderScannerUI(scanType, subtitle, icon) {
         renderRecentSholatList();
         ensureMasterKelasList().then(() => renderRecentSholatList());
 
-        if (isTv) {
-            attachSholatTvListener();
-        } else {
+        if (isTv) attachSholatTvListener();
+        else {
             detachSholatTvListener();
             setTimeout(() => { let i = document.getElementById('inputScan'); if(i) i.focus(); }, 300);
         }
@@ -5195,7 +5561,6 @@ function submitSholatTap(rfidCode) {
             sholatDisplayState.recentScans.unshift({ type: 'berhalangan', statusLabel: 'Berhalangan', nis: sw.nis || '', nama: sw.nama || res.message, kelas: sw.kelas || '-', sesi: sesiName, jam: jamTap });
             if (sholatDisplayState.recentScans.length > 12) sholatDisplayState.recentScans.pop();
             renderRecentSholatList();
-
             if (rBox) {
                 rBox.style.display = 'block';
                 rBox.innerHTML = `
@@ -5214,7 +5579,6 @@ function submitSholatTap(rfidCode) {
             sholatDisplayState.recentScans.unshift({ type: res.isLate ? 'late' : 'success', statusLabel: statusText, nis: sw.nis || '', nama: sw.nama || res.message, kelas: sw.kelas || '-', sesi: sesiName, jam: jamTap });
             if (sholatDisplayState.recentScans.length > 12) sholatDisplayState.recentScans.pop();
             renderRecentSholatList();
-
             if (rBox) {
                 rBox.style.display = 'block';
                 if (res.isLate) {
@@ -5257,7 +5621,6 @@ function submitSholatTap(rfidCode) {
             sholatDisplayState.recentScans.unshift({ type: 'dup', statusLabel: `Sudah (${prevStat})`, nis: sw.nis || '', nama: sw.nama || res.message, kelas: sw.kelas || '-', sesi: sesiName, jam: jamTap });
             if (sholatDisplayState.recentScans.length > 12) sholatDisplayState.recentScans.pop();
             renderRecentSholatList();
-
             if (rBox) {
                 rBox.style.display = 'block';
                 rBox.innerHTML = `
@@ -5421,9 +5784,7 @@ function openModal(sheetName, colsStr, data = null) {
             const hasExact = validHariOpts.some(h => normStr(h) === normStr(trimmedH));
             let opts = `<option value="">-- Pilih Hari --</option>`;
             opts += validHariOpts.map(h => `<option value="${escapeHtml(h)}" ${normStr(trimmedH) === normStr(h) ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('');
-            if (trimmedH && !hasExact) {
-                opts += `<option value="${escapeHtml(trimmedH)}" selected>${escapeHtml(trimmedH)}</option>`;
-            }
+            if (trimmedH && !hasExact) opts += `<option value="${escapeHtml(trimmedH)}" selected>${escapeHtml(trimmedH)}</option>`;
             formHtml += `<div class="col-md-6 mb-3"><label class="form-label fw-bold text-secondary small text-uppercase">Hari</label><select class="form-select bg-light border-0" name="hari" required style="padding:9px 13px;">${opts}</select><div class="form-text small">Contoh: Senin Sesi 1, Senin Sesi 2, atau Setiap Hari.</div></div>`;
         } else if (col === 'id_sesi' && sheetName === 'Sholat_Absen') {
             const uniqSesi = Array.from(new Set((sholatSchedules || []).map(j => String(j.nama_sesi || '').trim()).filter(Boolean)));
@@ -5434,9 +5795,7 @@ function openModal(sheetName, colsStr, data = null) {
             const hasExact = AGAMA_LIST.some(a => normStr(a) === normStr(trimmedAg));
             let opts = `<option value="">-- Pilih Agama --</option>`;
             opts += AGAMA_LIST.map(a => `<option value="${escapeHtml(a)}" ${normStr(trimmedAg) === normStr(a) ? 'selected' : ''}>${escapeHtml(a)}</option>`).join('');
-            if (trimmedAg && !hasExact) {
-                opts += `<option value="${escapeHtml(trimmedAg)}" selected>${escapeHtml(trimmedAg)}</option>`;
-            }
+            if (trimmedAg && !hasExact) opts += `<option value="${escapeHtml(trimmedAg)}" selected>${escapeHtml(trimmedAg)}</option>`;
             formHtml += `<div class="col-md-6 mb-3"><label class="form-label fw-bold text-secondary small text-uppercase">Agama</label><select class="form-select bg-light border-0" name="agama" required style="padding:9px 13px;">${opts}</select><div class="form-text small">Menentukan akses otomatis ke menu Absensi Sholat (khusus Islam).</div></div>`;
         } else if (col === 'tujuan_kunjungan') {
             const opts = TUJUAN_KUNJUNGAN_LIST.map(t => `<option value="${escapeHtml(t)}" ${val === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
@@ -5448,7 +5807,8 @@ function openModal(sheetName, colsStr, data = null) {
             const dlOpts = cachedPerpusBooks.map(b => `<option value="${escapeHtml(b.no_induk || b.id)}">${escapeHtml(b.judul_buku)} (Tersedia: ${b._stok_tersedia !== undefined ? b._stok_tersedia : b.jumlah_buku})</option>`).join('');
             formHtml += `<div class="col-md-6 mb-3"><label class="form-label fw-bold text-secondary small text-uppercase">No. Induk / Barcode Buku</label><input type="text" list="perpusBukuDatalist" class="form-control bg-light border-0" name="id_buku" value="${escapeHtml(val)}" placeholder="Scan barcode buku atau pilih..." oninput="onSelectBookCodeInModal(this.value)" required style="padding:9px 13px;"><datalist id="perpusBukuDatalist">${dlOpts}</datalist></div>`;
         } else if (col === 'role') {
-            formHtml += `<div class="col-md-6 mb-3"><label class="form-label fw-bold text-secondary small text-uppercase">Role</label><select class="form-select bg-light border-0" name="role" required style="padding:9px 13px;"><option value="Super Admin" ${val === 'Super Admin' ? 'selected' : ''}>Super Admin</option><option value="Admin Perpus" ${val === 'Admin Perpus' ? 'selected' : ''}>Admin Perpus</option><option value="Admin UKS" ${val === 'Admin UKS' ? 'selected' : ''}>Admin UKS</option><option value="Admin Sholat" ${val === 'Admin Sholat' ? 'selected' : ''}>Admin Sholat</option><option value="Admin Izin" ${val === 'Admin Izin' ? 'selected' : ''}>Admin Izin</option><option value="Display Masjid" ${val === 'Display Masjid' ? 'selected' : ''}>Display Masjid</option><option value="Siswa" ${val === 'Siswa' ? 'selected' : ''}>Siswa</option></select></div>`;
+            const roleOpts = ROLE_LIST.map(r => `<option value="${escapeHtml(r)}" ${val === r ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('');
+            formHtml += `<div class="col-md-6 mb-3"><label class="form-label fw-bold text-secondary small text-uppercase">Role</label><select class="form-select bg-light border-0" name="role" required style="padding:9px 13px;">${roleOpts}</select></div>`;
         } else if (col === 'jenis_kelamin') {
             formHtml += `<div class="col-md-6 mb-3"><label class="form-label fw-bold text-secondary small text-uppercase">Jenis Kelamin</label><select class="form-select bg-light border-0" name="jenis_kelamin" required style="padding:9px 13px;"><option value="Laki-laki" ${val === 'Laki-laki' ? 'selected' : ''}>Laki-laki</option><option value="Perempuan" ${val === 'Perempuan' ? 'selected' : ''}>Perempuan</option></select></div>`;
         } else if (col.includes('alamat') || col.includes('keterangan') || col.includes('alasan') || col.includes('keluhan') || col.includes('riwayat_penyakit') || col.includes('penanganan')) {
@@ -5467,18 +5827,10 @@ function openModal(sheetName, colsStr, data = null) {
             if ((col === 'nama' || col === 'kelas') && sheetName !== 'Siswa' && sheetName !== 'Users') {
                 placeholder = 'Kosongkan untuk auto-fill via NIS';
             }
-            if (col === 'judul_buku' && sheetName === 'Perpus_Sirkulasi') {
-                placeholder = 'Otomatis terisi dari Katalog Buku';
-            }
-            if (col === 'nama_sesi' && sheetName === 'Sholat_Jadwal') {
-                placeholder = 'Contoh: Sesi 1 (Dhuha) / Sesi 2 (Dzuhur)';
-            }
-            if (col === 'kelas_target' && sheetName === 'Sholat_Jadwal') {
-                placeholder = 'Contoh: X-1, X-2 atau Semua Kelas';
-            }
-            if (col === 'waktu_tap' && sheetName === 'Sholat_Absen') {
-                placeholder = 'YYYY-MM-DD HH:mm:ss';
-            }
+            if (col === 'judul_buku' && sheetName === 'Perpus_Sirkulasi') placeholder = 'Otomatis terisi dari Katalog Buku';
+            if (col === 'nama_sesi' && sheetName === 'Sholat_Jadwal') placeholder = 'Contoh: Sesi 1 (Dhuha) / Sesi 2 (Dzuhur)';
+            if (col === 'kelas_target' && sheetName === 'Sholat_Jadwal') placeholder = 'Contoh: X-1, X-2 atau Semua Kelas';
+            if (col === 'waktu_tap' && sheetName === 'Sholat_Absen') placeholder = 'YYYY-MM-DD HH:mm:ss';
 
             const isOptionalAutoFill =
                 ((col === 'nama' || col === 'kelas') && sheetName !== 'Siswa' && sheetName !== 'Users') ||
@@ -5526,7 +5878,11 @@ function hapusData(sheetName, id) {
             startLoading('Menghapus...');
             panggilBackend('deleteData', { sheetName: sheetName, id: id }).then(res => {
                 endLoading();
-                if(res.success) { Swal.fire('Terhapus', res.message, 'success'); fetchData(sheetName, window.currentTableCols); }
+                if(res.success) {
+                    window.selectedRowIds.delete(String(id));
+                    Swal.fire('Terhapus', res.message, 'success');
+                    fetchData(sheetName, window.currentTableCols);
+                }
                 else { Swal.fire('Gagal', res.message, 'error'); }
             }).catch(err => { endLoading(); Swal.fire('Error', String(err), 'error'); });
         }
