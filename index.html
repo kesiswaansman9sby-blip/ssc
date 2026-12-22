@@ -343,8 +343,8 @@ const DEFAULT_LOGO_DATA_URI = "data:image/svg+xml;charset=UTF-8," + encodeURICom
 // TANPA `/rest/v1` atau `/` di belakang) dan Publishable / Anon Public Key.
 // PERINGATAN: JANGAN gunakan `service_role` atau `secret` key di file ini!
 // Selama belum diganti, aplikasi otomatis berjalan dalam MODE PREVIEW LOKAL (data demo).
-const SUPABASE_URL = "https://ybfocfuaipqaqidivjcg.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_t_oPaifUuU9pB8s4pTp1Mg_oo0_tGWo";
+const SUPABASE_URL = "https://YOUR_PROJECT_REF.supabase.co";
+const SUPABASE_ANON_KEY = "YOUR_SUPABASE_ANON_KEY";
 
 const TUJUAN_KUNJUNGAN_LIST = [
     "Membaca buku di tempat",
@@ -394,10 +394,12 @@ const ROLE_LIST = [
 
 // ==============================================================
 // DEFINISI 14 TABEL (1:1 DENGAN supabase_schema.sql)
+// Catatan: Tabel `Siswa` tidak memiliki kolom `id`,
+// `tanggal_pendaftaran`, maupun `tanggal_akhir_berlaku` (`nis` sebagai PK).
 // ==============================================================
 const TABLE_DEFINITIONS = {
     'Users': ['id', 'username', 'password', 'role', 'nama'],
-    'Siswa': ['id', 'nis', 'uid', 'nama', 'kelas', 'tempat_lahir', 'tanggal_lahir', 'alamat_rumah', 'no_hp', 'jenis_kelamin', 'agama', 'tanggal_pendaftaran', 'tanggal_akhir_berlaku', 'wali_kelas'],
+    'Siswa': ['nis', 'uid', 'nama', 'kelas', 'tempat_lahir', 'tanggal_lahir', 'alamat_rumah', 'no_hp', 'jenis_kelamin', 'agama', 'wali_kelas'],
     'Perpus_Buku': ['id', 'judul_buku', 'no_induk', 'nama_pengarang', 'nama_penerbit', 'kota_terbit', 'tahun_terbit', 'jumlah_buku', 'no_klasifikasi'],
     'Perpus_Sirkulasi': ['id', 'nis', 'nama', 'kelas', 'id_buku', 'judul_buku', 'tgl_pinjam', 'tgl_kembali', 'status'],
     'Perpus_Kunjungan': ['id', 'nis', 'nama', 'kelas', 'tujuan_kunjungan', 'waktu_kunjungan', 'keterangan'],
@@ -452,17 +454,14 @@ const TABLE_TEMPLATE_INFO = {
         }
     },
     'Siswa': {
-        example: { id: '', nis: '2026101', uid: '0357737546', nama: 'Contoh Nama Siswa', kelas: 'X-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-05-12', alamat_rumah: 'Jl. Wijaya Kusuma No. 48', no_hp: '081234567890', jenis_kelamin: 'Laki-laki', agama: 'Islam', tanggal_pendaftaran: '2026-07-15', tanggal_akhir_berlaku: '2029-07-15', wali_kelas: 'Nama Wali Kelas' },
+        example: { nis: '2026101', uid: '0357737546', nama: 'Contoh Nama Siswa', kelas: 'X-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-05-12', alamat_rumah: 'Jl. Wijaya Kusuma No. 48', no_hp: '081234567890', jenis_kelamin: 'Laki-laki', agama: 'Islam', wali_kelas: 'Nama Wali Kelas' },
         notes: {
-            id: 'Kosongkan untuk data baru (otomatis dibuat unik). Isi jika update data lama.',
-            nis: 'Format Teks. Dipakai juga sebagai username & password login siswa.',
+            nis: 'WAJIB diisi & UNIK (kunci utama). Format Teks. Dipakai sebagai username & password login siswa.',
             uid: 'Format Teks agar angka 0 di depan (mis. 0357737546) tidak hilang.',
             tanggal_lahir: 'Format YYYY-MM-DD (mis. 2010-05-12).',
             no_hp: 'Format Teks agar angka 0 di depan tidak hilang.',
             jenis_kelamin: 'Pilihan: Laki-laki | Perempuan',
-            agama: 'Pilihan: ' + AGAMA_LIST.join(' | ') + ' (hanya Islam yang masuk Absensi Sholat).',
-            tanggal_pendaftaran: 'Format YYYY-MM-DD.',
-            tanggal_akhir_berlaku: 'Format YYYY-MM-DD.'
+            agama: 'Pilihan: ' + AGAMA_LIST.join(' | ') + ' (hanya Islam yang masuk Absensi Sholat).'
         }
     },
     'Perpus_Buku': {
@@ -574,6 +573,18 @@ const TABLE_TEMPLATE_INFO = {
 
 // Kolom yang diformat sebagai Teks ('@') pada template Excel agar angka 0 di depan aman
 const TEXT_FORMAT_COLUMNS = new Set(['id', 'nis', 'uid', 'no_hp', 'no_induk', 'no_klasifikasi', 'id_buku', 'username', 'password']);
+
+// Helper kunci utama (PRIMARY KEY): tabel `Siswa` memakai `nis`, 13 tabel lain memakai `id`
+function getPkColumn(sheetName) {
+    return sheetName === 'Siswa' ? 'nis' : 'id';
+}
+
+function getRowPk(row, sheetName) {
+    if (!row) return '';
+    const pk = getPkColumn(sheetName);
+    const val = row[pk];
+    return (val === undefined || val === null) ? '' : String(val).trim();
+}
 
 // ==============================================================
 // SAFE STORAGE (AMAN DI DALAM IFRAME PREVIEW)
@@ -884,21 +895,20 @@ function cleanRowForSheet(row, sheetName) {
     return obj;
 }
 
-function sortRowsLikeSheets(rows) {
+function sortRowsLikeSheets(rows, pkCol = 'id') {
     return rows.slice().sort((a, b) => {
-        const aId = String(a && a.id !== undefined ? a.id : '');
-        const bId = String(b && b.id !== undefined ? b.id : '');
-        const aNum = /^\d+$/.test(aId);
-        const bNum = /^\d+$/.test(bId);
+        const aKey = String(a && a[pkCol] !== undefined && a[pkCol] !== null ? a[pkCol] : '');
+        const bKey = String(b && b[pkCol] !== undefined && b[pkCol] !== null ? b[pkCol] : '');
+        const aNum = /^\d+$/.test(aKey);
+        const bNum = /^\d+$/.test(bKey);
         if (aNum && bNum) {
-            // Aman untuk ID panjang (>15 digit) tanpa kehilangan presisi Number
-            if (aId.length !== bId.length) return aId.length - bId.length;
-            if (aId !== bId) return aId < bId ? -1 : 1;
+            if (aKey.length !== bKey.length) return aKey.length - bKey.length;
+            if (aKey !== bKey) return aKey < bKey ? -1 : 1;
         }
         const aCa = String(a && a.created_at ? a.created_at : '');
         const bCa = String(b && b.created_at ? b.created_at : '');
         if (aCa !== bCa) return aCa.localeCompare(bCa);
-        return aId.localeCompare(bId);
+        return aKey.localeCompare(bKey);
     });
 }
 
@@ -911,6 +921,7 @@ function initDemoDb() {
     const nextWeek = getLocalDateStr(dNext);
     const nowIso = new Date().toISOString();
     const mk = (id, obj) => Object.assign({ id: String(id), created_at: nowIso }, obj);
+    const mkSiswa = (obj) => Object.assign({ created_at: nowIso }, obj);
 
     demoDb = {
         users: [
@@ -922,14 +933,14 @@ function initDemoDb() {
             mk(6, { username: 'masjid', password: 'Masjid2026!', role: 'Display Masjid', nama: 'Layar TV Masjid' })
         ],
         siswa: [
-            mk(101, { nis: '2026001', uid: '0011223344', nama: 'Ahmad Fauzi', kelas: 'X-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-03-14', alamat_rumah: 'Jl. Wijaya Kusuma No. 48 Surabaya', no_hp: '081234567801', jenis_kelamin: 'Laki-laki', agama: 'Islam', tanggal_pendaftaran: '2026-07-15', tanggal_akhir_berlaku: '2029-07-15', wali_kelas: 'Dra. Siti Rahma' }),
-            mk(102, { nis: '2026002', uid: '0011223345', nama: 'Siti Aisyah Putri', kelas: 'X-1', tempat_lahir: 'Sidoarjo', tanggal_lahir: '2010-06-21', alamat_rumah: 'Jl. Dharmahusada No. 12 Surabaya', no_hp: '081234567802', jenis_kelamin: 'Perempuan', agama: 'Islam', tanggal_pendaftaran: '2026-07-15', tanggal_akhir_berlaku: '2029-07-15', wali_kelas: 'Dra. Siti Rahma' }),
-            mk(103, { nis: '2026003', uid: '0011223346', nama: 'Daniel Pratama', kelas: 'X-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-01-09', alamat_rumah: 'Jl. Gubeng Kertajaya V No. 9 Surabaya', no_hp: '081234567803', jenis_kelamin: 'Laki-laki', agama: 'Kristen', tanggal_pendaftaran: '2026-07-15', tanggal_akhir_berlaku: '2029-07-15', wali_kelas: 'Dra. Siti Rahma' }),
-            mk(104, { nis: '2026004', uid: '0011223347', nama: 'Muhammad Rizki Pratama', kelas: 'XI-1', tempat_lahir: 'Gresik', tanggal_lahir: '2009-08-19', alamat_rumah: 'Jl. Ngagel Jaya No. 22 Surabaya', no_hp: '081234567804', jenis_kelamin: 'Laki-laki', agama: 'Islam', tanggal_pendaftaran: '2025-07-15', tanggal_akhir_berlaku: '2028-07-15', wali_kelas: 'Budi Santoso, S.Pd.' }),
-            mk(105, { nis: '2026005', uid: '0011223348', nama: 'Bima Sakti Nugroho', kelas: 'XI-1', tempat_lahir: 'Malang', tanggal_lahir: '2009-11-02', alamat_rumah: 'Jl. Manyar Kertoarjo No. 15 Surabaya', no_hp: '081234567805', jenis_kelamin: 'Laki-laki', agama: '', tanggal_pendaftaran: '2025-07-15', tanggal_akhir_berlaku: '2028-07-15', wali_kelas: 'Budi Santoso, S.Pd.' }),
-            mk(106, { nis: '2026006', uid: '0011223349', nama: 'Nurul Hidayah', kelas: 'XII-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2008-04-28', alamat_rumah: 'Jl. Kertajaya Indah No. 31 Surabaya', no_hp: '081234567806', jenis_kelamin: 'Perempuan', agama: 'Islam', tanggal_pendaftaran: '2024-07-15', tanggal_akhir_berlaku: '2027-07-15', wali_kelas: 'Rina Marlina, M.Pd.' }),
-            mk(107, { nis: '2026007', uid: '0011223350', nama: 'I Made Arya Putra', kelas: 'XII-1', tempat_lahir: 'Denpasar', tanggal_lahir: '2008-09-11', alamat_rumah: 'Jl. Mulyosari No. 77 Surabaya', no_hp: '081234567807', jenis_kelamin: 'Laki-laki', agama: 'Hindu', tanggal_pendaftaran: '2024-07-15', tanggal_akhir_berlaku: '2027-07-15', wali_kelas: 'Rina Marlina, M.Pd.' }),
-            mk(108, { nis: '2026008', uid: '0011223351', nama: 'Nabila Zahra', kelas: 'X-2', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-12-03', alamat_rumah: 'Jl. Rungkut Asri No. 18 Surabaya', no_hp: '081234567808', jenis_kelamin: 'Perempuan', agama: 'Islam', tanggal_pendaftaran: '2026-07-15', tanggal_akhir_berlaku: '2029-07-15', wali_kelas: 'Hendra Wijaya, S.Pd.' })
+            mkSiswa({ nis: '2026001', uid: '0011223344', nama: 'Ahmad Fauzi', kelas: 'X-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-03-14', alamat_rumah: 'Jl. Wijaya Kusuma No. 48 Surabaya', no_hp: '081234567801', jenis_kelamin: 'Laki-laki', agama: 'Islam', wali_kelas: 'Dra. Siti Rahma' }),
+            mkSiswa({ nis: '2026002', uid: '0011223345', nama: 'Siti Aisyah Putri', kelas: 'X-1', tempat_lahir: 'Sidoarjo', tanggal_lahir: '2010-06-21', alamat_rumah: 'Jl. Dharmahusada No. 12 Surabaya', no_hp: '081234567802', jenis_kelamin: 'Perempuan', agama: 'Islam', wali_kelas: 'Dra. Siti Rahma' }),
+            mkSiswa({ nis: '2026003', uid: '0011223346', nama: 'Daniel Pratama', kelas: 'X-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-01-09', alamat_rumah: 'Jl. Gubeng Kertajaya V No. 9 Surabaya', no_hp: '081234567803', jenis_kelamin: 'Laki-laki', agama: 'Kristen', wali_kelas: 'Dra. Siti Rahma' }),
+            mkSiswa({ nis: '2026004', uid: '0011223347', nama: 'Muhammad Rizki Pratama', kelas: 'XI-1', tempat_lahir: 'Gresik', tanggal_lahir: '2009-08-19', alamat_rumah: 'Jl. Ngagel Jaya No. 22 Surabaya', no_hp: '081234567804', jenis_kelamin: 'Laki-laki', agama: 'Islam', wali_kelas: 'Budi Santoso, S.Pd.' }),
+            mkSiswa({ nis: '2026005', uid: '0011223348', nama: 'Bima Sakti Nugroho', kelas: 'XI-1', tempat_lahir: 'Malang', tanggal_lahir: '2009-11-02', alamat_rumah: 'Jl. Manyar Kertoarjo No. 15 Surabaya', no_hp: '081234567805', jenis_kelamin: 'Laki-laki', agama: '', wali_kelas: 'Budi Santoso, S.Pd.' }),
+            mkSiswa({ nis: '2026006', uid: '0011223349', nama: 'Nurul Hidayah', kelas: 'XII-1', tempat_lahir: 'Surabaya', tanggal_lahir: '2008-04-28', alamat_rumah: 'Jl. Kertajaya Indah No. 31 Surabaya', no_hp: '081234567806', jenis_kelamin: 'Perempuan', agama: 'Islam', wali_kelas: 'Rina Marlina, M.Pd.' }),
+            mkSiswa({ nis: '2026007', uid: '0011223350', nama: 'I Made Arya Putra', kelas: 'XII-1', tempat_lahir: 'Denpasar', tanggal_lahir: '2008-09-11', alamat_rumah: 'Jl. Mulyosari No. 77 Surabaya', no_hp: '081234567807', jenis_kelamin: 'Laki-laki', agama: 'Hindu', wali_kelas: 'Rina Marlina, M.Pd.' }),
+            mkSiswa({ nis: '2026008', uid: '0011223351', nama: 'Nabila Zahra', kelas: 'X-2', tempat_lahir: 'Surabaya', tanggal_lahir: '2010-12-03', alamat_rumah: 'Jl. Rungkut Asri No. 18 Surabaya', no_hp: '081234567808', jenis_kelamin: 'Perempuan', agama: 'Islam', wali_kelas: 'Hendra Wijaya, S.Pd.' })
         ],
         perpus_buku: [
             mk(201, { judul_buku: 'Matematika SMA Kelas X', no_induk: 'BK-001', nama_pengarang: 'Dicki Susanto', nama_penerbit: 'Kemendikbud', kota_terbit: 'Jakarta', tahun_terbit: '2023', jumlah_buku: '10', no_klasifikasi: '510' }),
@@ -991,8 +1002,11 @@ function getDemoTableRows(sheetName) {
 
 // ==============================================================
 // ABSTRAKSI CRUD (OTOMATIS MEMILIH SUPABASE ATAU MODE PREVIEW)
+// Mendukung PK `nis` untuk tabel `Siswa` & PK `id` untuk 13 tabel lain
 // ==============================================================
 async function fetchAllRows(sheetName, eqFilters = null, selectCols = null) {
+    const pkCol = getPkColumn(sheetName);
+
     if (isDemoMode()) {
         let rows = getDemoTableRows(sheetName).slice();
         if (eqFilters && typeof eqFilters === 'object') {
@@ -1000,7 +1014,7 @@ async function fetchAllRows(sheetName, eqFilters = null, selectCols = null) {
                 rows = rows.filter(r => String(r[col] === undefined || r[col] === null ? '' : r[col]) === String(val));
             });
         }
-        const sorted = sortRowsLikeSheets(rows);
+        const sorted = sortRowsLikeSheets(rows, pkCol);
         if (selectCols && selectCols !== '*') {
             const wantCols = selectCols.split(',').map(c => c.trim()).filter(Boolean);
             return sorted.map(r => {
@@ -1024,7 +1038,7 @@ async function fetchAllRows(sheetName, eqFilters = null, selectCols = null) {
             .from(tableName)
             .select(cols)
             .order('created_at', { ascending: true })
-            .order('id', { ascending: true })
+            .order(pkCol, { ascending: true })
             .range(from, from + pageSize - 1);
 
         if (eqFilters && typeof eqFilters === 'object') {
@@ -1041,7 +1055,7 @@ async function fetchAllRows(sheetName, eqFilters = null, selectCols = null) {
         from += pageSize;
     }
 
-    const sorted = sortRowsLikeSheets(all);
+    const sorted = sortRowsLikeSheets(all, pkCol);
     if (selectCols && selectCols !== '*') return sorted;
     return sorted.map(r => cleanRowForSheet(r, sheetName));
 }
@@ -1058,10 +1072,11 @@ async function dbInsertRow(sheetName, record) {
     if (error) throw new Error(formatSupabaseError(error));
 }
 
-async function dbUpdateById(sheetName, id, fields) {
+async function dbUpdateById(sheetName, keyVal, fields) {
+    const pkCol = getPkColumn(sheetName);
     if (isDemoMode()) {
         const rows = getDemoTableRows(sheetName);
-        const idx = rows.findIndex(r => String(r.id) === String(id));
+        const idx = rows.findIndex(r => String(r[pkCol]) === String(keyVal));
         if (idx === -1) return false;
         rows[idx] = Object.assign({}, rows[idx], fields);
         return true;
@@ -1071,16 +1086,17 @@ async function dbUpdateById(sheetName, id, fields) {
     const { data, error } = await sb
         .from(tableName)
         .update(fields)
-        .eq('id', String(id))
-        .select('id');
+        .eq(pkCol, String(keyVal))
+        .select(pkCol);
     if (error) throw new Error(formatSupabaseError(error));
     return Boolean(data && data.length > 0);
 }
 
-async function dbDeleteById(sheetName, id) {
+async function dbDeleteById(sheetName, keyVal) {
+    const pkCol = getPkColumn(sheetName);
     if (isDemoMode()) {
         const rows = getDemoTableRows(sheetName);
-        const idx = rows.findIndex(r => String(r.id) === String(id));
+        const idx = rows.findIndex(r => String(r[pkCol]) === String(keyVal));
         if (idx === -1) return false;
         rows.splice(idx, 1);
         return true;
@@ -1090,21 +1106,22 @@ async function dbDeleteById(sheetName, id) {
     const { data, error } = await sb
         .from(tableName)
         .delete()
-        .eq('id', String(id))
-        .select('id');
+        .eq(pkCol, String(keyVal))
+        .select(pkCol);
     if (error) throw new Error(formatSupabaseError(error));
     return Boolean(data && data.length > 0);
 }
 
-async function dbBulkDeleteByIds(sheetName, ids) {
-    const cleanIds = Array.from(new Set((ids || []).map(x => String(x === null || x === undefined ? '' : x).trim()).filter(Boolean)));
-    if (cleanIds.length === 0) return 0;
+async function dbBulkDeleteByIds(sheetName, keys) {
+    const pkCol = getPkColumn(sheetName);
+    const cleanKeys = Array.from(new Set((keys || []).map(x => String(x === null || x === undefined ? '' : x).trim()).filter(Boolean)));
+    if (cleanKeys.length === 0) return 0;
 
     if (isDemoMode()) {
-        const idSet = new Set(cleanIds);
+        const keySet = new Set(cleanKeys);
         const rows = getDemoTableRows(sheetName);
         const before = rows.length;
-        const kept = rows.filter(r => !idSet.has(String(r.id)));
+        const kept = rows.filter(r => !keySet.has(String(r[pkCol])));
         const tbl = getDbTable(sheetName);
         demoDb[tbl] = kept;
         return before - kept.length;
@@ -1113,14 +1130,14 @@ async function dbBulkDeleteByIds(sheetName, ids) {
     const sb = getSupabaseClient();
     const tableName = getDbTable(sheetName);
     let deletedCount = 0;
-    const chunkSize = 200; // Aman dari batas panjang URL PostgREST untuk ratusan ID
-    for (let i = 0; i < cleanIds.length; i += chunkSize) {
-        const chunk = cleanIds.slice(i, i + chunkSize);
+    const chunkSize = 200;
+    for (let i = 0; i < cleanKeys.length; i += chunkSize) {
+        const chunk = cleanKeys.slice(i, i + chunkSize);
         const { data, error } = await sb
             .from(tableName)
             .delete()
-            .in('id', chunk)
-            .select('id');
+            .in(pkCol, chunk)
+            .select(pkCol);
         if (error) throw new Error(formatSupabaseError(error));
         deletedCount += (data ? data.length : 0);
     }
@@ -1128,10 +1145,11 @@ async function dbBulkDeleteByIds(sheetName, ids) {
 }
 
 async function dbUpsertBatch(sheetName, payloadRows) {
+    const pkCol = getPkColumn(sheetName);
     if (isDemoMode()) {
         const rows = getDemoTableRows(sheetName);
         payloadRows.forEach(rec => {
-            const idx = rows.findIndex(r => String(r.id) === String(rec.id));
+            const idx = rows.findIndex(r => String(r[pkCol]) === String(rec[pkCol]));
             if (idx > -1) {
                 rows[idx] = Object.assign({}, rows[idx], rec);
             } else {
@@ -1145,7 +1163,7 @@ async function dbUpsertBatch(sheetName, payloadRows) {
     const chunkSize = 250;
     for (let i = 0; i < payloadRows.length; i += chunkSize) {
         const chunk = payloadRows.slice(i, i + chunkSize);
-        const { error } = await sb.from(tableName).upsert(chunk, { onConflict: 'id' });
+        const { error } = await sb.from(tableName).upsert(chunk, { onConflict: pkCol });
         if (error) throw new Error(formatSupabaseError(error));
     }
 }
@@ -1420,12 +1438,61 @@ async function sbSaveData(sheetName, rawFormData) {
         if (!headers) throw new Error("Sheet / Tabel tidak ditemukan: " + sheetName);
         const formData = Object.assign({}, rawFormData || {});
 
+        // KHUSUS TABEL `Siswa` (PRIMARY KEY = `nis`, tanpa `id`, `tanggal_pendaftaran`, `tanggal_akhir_berlaku`)
+        if (sheetName === 'Siswa') {
+            const origKey = String(formData._origKey || '').trim();
+            const isUpdate = origKey !== '';
+            const cleanNis = String(formData.nis || '').trim().replace(/^'+/, '');
+            if (!cleanNis) {
+                throw new Error('NIS wajib diisi sebagai kunci utama siswa!');
+            }
+            formData.nis = cleanNis;
+            if (formData.uid !== undefined && formData.uid !== null) {
+                formData.uid = String(formData.uid).trim().replace(/^'+/, '');
+            }
+            if (formData.no_hp !== undefined && formData.no_hp !== null) {
+                formData.no_hp = String(formData.no_hp).trim().replace(/^'+/, '');
+            }
+            if (formData.agama !== undefined && formData.agama !== null) {
+                formData.agama = String(formData.agama).trim();
+            }
+
+            if (!isUpdate) {
+                const existing = await fetchAllRows('Siswa', { nis: cleanNis });
+                if (existing.length > 0) {
+                    throw new Error(`NIS "${cleanNis}" sudah terdaftar di Data Siswa (${existing[0].nama || '-'}).`);
+                }
+            } else if (origKey !== cleanNis) {
+                const conflict = await fetchAllRows('Siswa', { nis: cleanNis });
+                if (conflict.length > 0) {
+                    throw new Error(`NIS "${cleanNis}" sudah digunakan oleh siswa lain (${conflict[0].nama || '-'}).`);
+                }
+            }
+
+            const record = {};
+            headers.forEach(header => {
+                const val = formData[header];
+                record[header] = (val === undefined || val === null) ? "" : String(val);
+            });
+
+            if (isUpdate) {
+                const ok = await dbUpdateById('Siswa', origKey, record);
+                if (!ok) throw new Error("Data siswa tidak ditemukan untuk diupdate");
+            } else {
+                await dbInsertRow('Siswa', record);
+            }
+
+            masterKelasCache = [];
+            return { success: true, message: "Data siswa berhasil disimpan & terintegrasi!" };
+        }
+
+        // TABEL LAINNYA (13 TABEL DENGAN PRIMARY KEY `id`)
         const isUpdate = formData.id !== undefined && formData.id !== null && String(formData.id).trim() !== "";
         const id = isUpdate ? String(formData.id).trim() : String(Date.now());
         formData.id = id;
 
         let refSiswa = null;
-        if (formData.nis && sheetName !== 'Siswa') {
+        if (formData.nis) {
             refSiswa = await findSiswaByCode(formData.nis);
             if (refSiswa) {
                 formData.nis = refSiswa.nis;
@@ -1472,9 +1539,6 @@ async function sbSaveData(sheetName, rawFormData) {
             formData.status_dispensasi = 'Aktif';
         }
 
-        if (sheetName === 'Siswa' && formData.agama !== undefined && formData.agama !== null) {
-            formData.agama = String(formData.agama).trim();
-        }
         if (sheetName === 'Sholat_Jadwal') {
             formData.hari = String(formData.hari || '').trim();
         }
@@ -1538,8 +1602,6 @@ async function sbSaveData(sheetName, rawFormData) {
             await dbInsertRow(sheetName, record);
         }
 
-        if (sheetName === 'Siswa') masterKelasCache = [];
-
         let extraMsg = "";
         if (sheetName === 'Izin_Pulang' && formData.nis) {
             const dispList = await fetchAllRows('Izin_Dispensasi');
@@ -1574,8 +1636,9 @@ async function sbBulkSaveData(sheetName, dataArray) {
             return { success: false, message: "File impor kosong atau tidak memiliki baris data." };
         }
 
-        const existingIdRows = await fetchAllRows(sheetName, null, 'id, created_at');
-        const idSet = new Set(existingIdRows.map(r => String(r.id)));
+        const pkCol = getPkColumn(sheetName);
+        const existingKeyRows = await fetchAllRows(sheetName, null, `${pkCol}, created_at`);
+        const keySet = new Set(existingKeyRows.map(r => String(r[pkCol] || '').trim()).filter(Boolean));
 
         const siswaMap = {};
         if (sheetName !== 'Siswa') {
@@ -1598,6 +1661,7 @@ async function sbBulkSaveData(sheetName, dataArray) {
         let updateCount = 0;
         let newCount = 0;
         let skippedNonIslam = 0;
+        let skippedNoNis = 0;
         const dedupMap = new Map();
         const baseTs = Date.now();
         const isSholatSiswaTable = (sheetName === 'Sholat_Absen' || sheetName === 'Sholat_Izin');
@@ -1619,27 +1683,38 @@ async function sbBulkSaveData(sheetName, dataArray) {
             const hasAnyValue = headers.some(h => h !== 'id' && String(item[h] || '').trim() !== '');
             if (!hasAnyValue) return;
 
-            let id = item.id !== undefined && item.id !== null ? String(item.id).trim() : '';
-            const exists = Boolean(id && idSet.has(id));
-            if (!id) {
-                let candidate = String(baseTs + idx);
-                let bump = 0;
-                while (idSet.has(candidate) || dedupMap.has(candidate)) {
-                    bump++;
-                    candidate = String(baseTs + idx + bump * 10000);
-                }
-                id = candidate;
-            }
-            item.id = id;
-
+            let rowKey = '';
             if (sheetName === 'Siswa') {
+                // Gunakan NIS sebagai kunci utama (abaikan kolom lama id, tanggal_pendaftaran, tanggal_akhir_berlaku)
+                const cleanNis = String(item.nis || '').trim();
+                if (!cleanNis) {
+                    skippedNoNis++;
+                    return;
+                }
+                item.nis = cleanNis;
+                rowKey = cleanNis;
                 if ((!item.alamat_rumah || item.alamat_rumah === "") && item.alamat_sesuai_ktp) {
                     item.alamat_rumah = item.alamat_sesuai_ktp;
                 }
                 if (item.agama !== undefined && item.agama !== null) {
                     item.agama = String(item.agama).trim();
                 }
+            } else {
+                let id = item.id !== undefined && item.id !== null ? String(item.id).trim() : '';
+                if (!id) {
+                    let candidate = String(baseTs + idx);
+                    let bump = 0;
+                    while (keySet.has(candidate) || dedupMap.has(candidate)) {
+                        bump++;
+                        candidate = String(baseTs + idx + bump * 10000);
+                    }
+                    id = candidate;
+                }
+                item.id = id;
+                rowKey = id;
             }
+
+            const exists = Boolean(rowKey && keySet.has(rowKey));
 
             if (sheetName === 'Izin_Dispensasi' && (!item.status_dispensasi || item.status_dispensasi === "")) {
                 item.status_dispensasi = 'Aktif';
@@ -1688,11 +1763,11 @@ async function sbBulkSaveData(sheetName, dataArray) {
 
             if (exists) updateCount++;
             else newCount++;
-            dedupMap.set(id, record);
+            dedupMap.set(rowKey, record);
         });
 
         const payloadRows = Array.from(dedupMap.values());
-        if (payloadRows.length === 0 && skippedNonIslam === 0) {
+        if (payloadRows.length === 0 && skippedNonIslam === 0 && skippedNoNis === 0) {
             return { success: false, message: "Tidak ada baris valid yang ditemukan. Pastikan baris 1 sesuai dengan template." };
         }
         if (payloadRows.length > 0) {
@@ -1702,6 +1777,9 @@ async function sbBulkSaveData(sheetName, dataArray) {
         if (sheetName === 'Siswa') masterKelasCache = [];
 
         let msg = `${updateCount} Baris diupdate, ${newCount} Baris ditambahkan!`;
+        if (skippedNoNis > 0) {
+            msg += ` (${skippedNoNis} baris dilewati karena kolom NIS kosong.)`;
+        }
         if (skippedNonIslam > 0) {
             msg += ` (${skippedNonIslam} baris dilewati karena bukan siswa beragama Islam / tidak ditemukan di Data Siswa.)`;
         }
@@ -1711,9 +1789,9 @@ async function sbBulkSaveData(sheetName, dataArray) {
     }
 }
 
-async function sbDeleteData(sheetName, id) {
+async function sbDeleteData(sheetName, keyVal) {
     try {
-        const ok = await dbDeleteById(sheetName, id);
+        const ok = await dbDeleteById(sheetName, keyVal);
         if (!ok) throw new Error("Data tidak ditemukan");
         if (sheetName === 'Siswa') masterKelasCache = [];
         return { success: true, message: "Data berhasil dihapus!" };
@@ -1722,12 +1800,12 @@ async function sbDeleteData(sheetName, id) {
     }
 }
 
-async function sbBulkDeleteData(sheetName, ids) {
+async function sbBulkDeleteData(sheetName, keys) {
     try {
-        if (!Array.isArray(ids) || ids.length === 0) {
+        if (!Array.isArray(keys) || keys.length === 0) {
             return { success: false, message: "Tidak ada item yang ditandai untuk dihapus." };
         }
-        const count = await dbBulkDeleteByIds(sheetName, ids);
+        const count = await dbBulkDeleteByIds(sheetName, keys);
         if (sheetName === 'Siswa') masterKelasCache = [];
         return { success: true, deletedCount: count, message: `${count} data berhasil dihapus secara massal!` };
     } catch (error) {
@@ -2749,7 +2827,7 @@ function loadView(viewId, collapseId = null) {
     }
     else if (viewId === 'siswa') {
         title.innerText = "Data Master Siswa";
-        renderGenericTable('Siswa', ['nis', 'uid', 'nama', 'kelas', 'tempat_lahir', 'tanggal_lahir', 'alamat_rumah', 'no_hp', 'jenis_kelamin', 'agama', 'tanggal_pendaftaran', 'tanggal_akhir_berlaku', 'wali_kelas'], 'Database Siswa Terpadu');
+        renderGenericTable('Siswa', ['nis', 'uid', 'nama', 'kelas', 'tempat_lahir', 'tanggal_lahir', 'alamat_rumah', 'no_hp', 'jenis_kelamin', 'agama', 'wali_kelas'], 'Database Siswa Terpadu');
     }
     else if (viewId === 'perpus_katalog') {
         title.innerText = "Katalog & Barcode Buku";
@@ -3275,12 +3353,13 @@ window.printTableData = function(sheetName, title) {
 
 // ==============================================================
 // PENANDAAN ITEM (CHECKBOX) & HAPUS DATA MASSAL DI SEMUA MENU
+// Menggunakan `nis` untuk tabel `Siswa` & `id` untuk 13 tabel lain
 // ==============================================================
 function toggleRowSelect(cb) {
-    const id = String(cb.value || '').trim();
-    if (!id) return;
-    if (cb.checked) window.selectedRowIds.add(id);
-    else window.selectedRowIds.delete(id);
+    const key = String(cb.value || '').trim();
+    if (!key) return;
+    if (cb.checked) window.selectedRowIds.add(key);
+    else window.selectedRowIds.delete(key);
 
     const tr = cb.closest('tr');
     if (tr) tr.classList.toggle('row-selected', cb.checked);
@@ -3288,11 +3367,11 @@ function toggleRowSelect(cb) {
 }
 
 function toggleSelectAllPage(masterCb) {
-    const pageIds = window.currentPageRowIds || [];
+    const pageKeys = window.currentPageRowIds || [];
     const checked = Boolean(masterCb.checked);
-    pageIds.forEach(id => {
-        if (checked) window.selectedRowIds.add(String(id));
-        else window.selectedRowIds.delete(String(id));
+    pageKeys.forEach(key => {
+        if (checked) window.selectedRowIds.add(String(key));
+        else window.selectedRowIds.delete(String(key));
     });
     document.querySelectorAll('.row-select-cb').forEach(cb => {
         cb.checked = checked;
@@ -3304,10 +3383,10 @@ function toggleSelectAllPage(masterCb) {
 
 function selectAllFilteredRows() {
     const rows = window.currentTableData || [];
+    const sheetName = window.selectedSheetName || tableFilterState.sheetName;
     rows.forEach(r => {
-        if (r && r.id !== undefined && r.id !== null && String(r.id).trim() !== '') {
-            window.selectedRowIds.add(String(r.id));
-        }
+        const key = getRowPk(r, sheetName);
+        if (key) window.selectedRowIds.add(key);
     });
     document.querySelectorAll('.row-select-cb').forEach(cb => {
         cb.checked = window.selectedRowIds.has(String(cb.value));
@@ -3329,13 +3408,13 @@ function clearSelectedRows() {
 
 function updateSelectionUI() {
     const totalSelected = window.selectedRowIds.size;
-    const pageIds = window.currentPageRowIds || [];
-    const selectedOnPage = pageIds.filter(id => window.selectedRowIds.has(String(id))).length;
+    const pageKeys = window.currentPageRowIds || [];
+    const selectedOnPage = pageKeys.filter(k => window.selectedRowIds.has(String(k))).length;
 
     const masterCb = document.getElementById('selectAllPageCb');
     if (masterCb) {
-        masterCb.checked = pageIds.length > 0 && selectedOnPage === pageIds.length;
-        masterCb.indeterminate = selectedOnPage > 0 && selectedOnPage < pageIds.length;
+        masterCb.checked = pageKeys.length > 0 && selectedOnPage === pageKeys.length;
+        masterCb.indeterminate = selectedOnPage > 0 && selectedOnPage < pageKeys.length;
     }
 
     const bar = document.getElementById('bulkActionBar');
@@ -3358,14 +3437,14 @@ function updateSelectionUI() {
 }
 
 function hapusDataMassal(sheetName) {
-    const ids = Array.from(window.selectedRowIds);
-    if (ids.length === 0) {
+    const keys = Array.from(window.selectedRowIds);
+    if (keys.length === 0) {
         return Swal.fire('Belum Ada Item Ditandai', 'Centang kotak di sisi kiri baris data yang ingin Anda hapus terlebih dahulu.', 'info');
     }
 
-    const idSet = new Set(ids);
-    const matchedRows = (window.currentTableRawData || []).filter(r => idSet.has(String(r.id)));
-    const getLabel = (r) => r.nama || r.judul_buku || r.nama_obat || r.nama_sesi || r.username || r.nis || `ID ${r.id}`;
+    const keySet = new Set(keys);
+    const matchedRows = (window.currentTableRawData || []).filter(r => keySet.has(getRowPk(r, sheetName)));
+    const getLabel = (r) => r.nama || r.judul_buku || r.nama_obat || r.nama_sesi || r.username || r.nis || `Data ${getRowPk(r, sheetName)}`;
     const previewList = matchedRows.slice(0, 5).map(r => `• ${escapeHtml(getLabel(r))}${r.kelas ? ` (${escapeHtml(r.kelas)})` : ''}`).join('<br>');
     const moreText = matchedRows.length > 5 ? `<br><i>...dan ${matchedRows.length - 5} data lainnya</i>` : '';
 
@@ -3378,20 +3457,20 @@ function hapusDataMassal(sheetName) {
     }
 
     Swal.fire({
-        title: `Hapus ${ids.length} data terpilih?`,
+        title: `Hapus ${keys.length} data terpilih?`,
         html: `<div class="text-start small">Data yang sudah dihapus tidak dapat dikembalikan:<div class="p-2 bg-light rounded border mt-2">${previewList || '-'}${moreText}</div>${selfWarning}</div>`,
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#ef4444',
-        confirmButtonText: `<i class="fa-solid fa-trash-can me-1"></i> Ya, Hapus ${ids.length} Data`,
+        confirmButtonText: `<i class="fa-solid fa-trash-can me-1"></i> Ya, Hapus ${keys.length} Data`,
         cancelButtonText: 'Batal'
     }).then(result => {
         if (result.isConfirmed) {
-            startLoading(`Menghapus ${ids.length} data...`);
-            panggilBackend('bulkDeleteData', { sheetName: sheetName, ids: ids }).then(res => {
+            startLoading(`Menghapus ${keys.length} data...`);
+            panggilBackend('bulkDeleteData', { sheetName: sheetName, ids: keys }).then(res => {
                 endLoading();
                 if (res.success) {
-                    ids.forEach(id => window.selectedRowIds.delete(id));
+                    keys.forEach(k => window.selectedRowIds.delete(k));
                     Swal.fire('Terhapus', res.message, 'success');
                     fetchData(sheetName, window.currentTableCols);
                 } else {
@@ -3414,7 +3493,7 @@ function printSelectedBookBarcodes() {
         return Swal.fire('Pilih Buku Terlebih Dahulu', 'Centang kotak di sisi kiri baris buku yang ingin dicetak barcodenya, atau pilih opsi "Cetak Semua Barcode".', 'info');
     }
     const idSet = new Set(ids);
-    const books = (window.currentTableRawData || []).filter(b => idSet.has(String(b.id)));
+    const books = (window.currentTableRawData || []).filter(b => idSet.has(getRowPk(b, 'Perpus_Buku')));
     if (books.length === 0) {
         return Swal.fire('Info', 'Buku yang ditandai tidak ditemukan.', 'info');
     }
@@ -3897,7 +3976,7 @@ function renderPerpusScanCard() {
                         <h5 class="fw-bold text-dark mb-1">${escapeHtml(sw.nama)} (${escapeHtml(sw.kelas)})</h5>
                         <div class="text-muted small">
                             NIS: <b>${escapeHtml(sw.nis)}</b> • UID: <b>${escapeHtml(sw.uid || '-')}</b> • Wali Kelas: ${escapeHtml(sw.wali_kelas || '-')}<br>
-                            Berlaku Kartu Perpus: <b>${escapeHtml(sw.tanggal_pendaftaran || '-')}</b> s/d <b>${escapeHtml(sw.tanggal_akhir_berlaku || '-')}</b>
+                            Agama: <b>${escapeHtml(sw.agama || 'Belum Diisi')}</b> • No. HP: ${escapeHtml(sw.no_hp || '-')}
                         </div>
                     </div>
                     <div class="d-flex gap-2 align-items-center flex-wrap">
@@ -4040,7 +4119,7 @@ function submitQuickKunjungan() {
 // TEMPLATE IMPOR, EKSPOR EXCEL, PREVIEW & IMPOR MASSAL (.xlsx/.csv)
 // ==============================================================
 function getTemplateCols(sheetName) {
-    return TABLE_DEFINITIONS[sheetName] ? TABLE_DEFINITIONS[sheetName].slice() : ['id', ...(window.currentTableCols || [])];
+    return TABLE_DEFINITIONS[sheetName] ? TABLE_DEFINITIONS[sheetName].slice() : [...(window.currentTableCols || [])];
 }
 
 function triggerFileDownload(blob, filename) {
@@ -4065,10 +4144,8 @@ window.downloadImportTemplateExcel = function(sheetName) {
     const info = TABLE_TEMPLATE_INFO[sheetName] || { example: {}, notes: {} };
     const wb = XLSX.utils.book_new();
 
-    // Sheet 1: Header bersih siap diisi (diformat Text pada kolom kode/nomor)
     const wsData = XLSX.utils.aoa_to_sheet([cols]);
     wsData['!cols'] = cols.map(c => ({ wch: Math.max(14, c.length + 5) }));
-    // Siapkan 30 baris kosong berformat Teks pada kolom NIS/UID/No HP/No Induk agar 0 di depan tidak terpotong di Excel
     for (let r = 1; r <= 30; r++) {
         cols.forEach((c, ci) => {
             if (TEXT_FORMAT_COLUMNS.has(c)) {
@@ -4080,12 +4157,15 @@ window.downloadImportTemplateExcel = function(sheetName) {
     wsData['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: 30, c: cols.length - 1 } });
     XLSX.utils.book_append_sheet(wb, wsData, sheetName.substring(0, 31));
 
-    // Sheet 2: Contoh Pengisian & Petunjuk
+    const rule2 = sheetName === 'Siswa'
+        ? '2. Kolom nis wajib diisi dan unik sebagai kunci utama (tanpa kolom id). Jika nis sudah ada, data siswa otomatis diupdate.'
+        : '2. Kolom id boleh dikosongkan untuk menambah data baru (ID dibuat otomatis oleh sistem). Isi id hanya jika ingin mengupdate data lama.';
+
     const exRow = cols.map(c => info.example[c] !== undefined ? String(info.example[c]) : '');
     const guideAoa = [
         ['PANDUAN IMPOR TEMPLATE - ' + sheetName.toUpperCase()],
         ['1. Isi data Anda pada tab PERTAMA (' + sheetName.substring(0, 31) + ') mulai baris 2. Jangan mengubah urutan / ejaan nama kolom di baris 1.'],
-        ['2. Kolom id boleh dikosongkan untuk menambah data baru (ID dibuat otomatis oleh sistem). Isi id hanya jika ingin mengupdate data lama.'],
+        [rule2],
         ['3. Kolom NIS, UID, No HP, No Induk, ID Buku, dan No Klasifikasi wajib berformat Teks agar angka 0 di depan tidak hilang.'],
         [''],
         ['CONTOH PENGISIAN (Jangan diimpor langsung; lihat saja sebagai acuan):'],
@@ -4099,7 +4179,7 @@ window.downloadImportTemplateExcel = function(sheetName) {
         guideAoa.push([c, info.notes[c] || 'Isi sesuai data sekolah.']);
     });
     const wsGuide = XLSX.utils.aoa_to_sheet(guideAoa);
-    wsGuide['!cols'] = [{ wch: 26 }, { wch: 70 }, ...cols.slice(2).map(c => ({ wch: Math.max(14, c.length + 4) }))];
+    wsGuide['!cols'] = [{ wch: 26 }, { wch: 74 }, ...cols.slice(2).map(c => ({ wch: Math.max(14, c.length + 4) }))];
     XLSX.utils.book_append_sheet(wb, wsGuide, 'Contoh & Petunjuk');
 
     XLSX.writeFile(wb, `Template_Impor_${sheetName}.xlsx`);
@@ -4149,8 +4229,8 @@ window.exportDataExcel = function(sheetName) {
     if (typeof XLSX === 'undefined') {
         return Swal.fire('Error', 'Library Excel (SheetJS) gagal dimuat. Periksa koneksi internet Anda.', 'error');
     }
-    const cols = ['id', ...(window.currentTableCols || [])];
-    if (cols.length <= 1) return Swal.fire('Error', 'Gagal memuat struktur tabel.', 'error');
+    const cols = getTemplateCols(sheetName);
+    if (cols.length === 0) return Swal.fire('Error', 'Gagal memuat struktur tabel.', 'error');
 
     let exportData = [];
     if (window.currentTableData && window.currentTableData.length > 0) {
@@ -4230,9 +4310,13 @@ function importDataExcel(event, sheetName) {
                 return Swal.fire('File Kosong', 'File impor kosong atau format tabel tidak sesuai. Gunakan tombol Impor → Download Template Excel/CSV terlebih dahulu.', 'error');
             }
 
+            const ruleHtml = sheetName === 'Siswa'
+                ? `- <b>NIS</b> yang sudah ada akan <b>Diupdate</b> otomatis.<br>- <b>NIS</b> baru akan <b>Ditambahkan</b>.<br>- Kolom lama (<code>id</code>, <code>tanggal_pendaftaran</code>, <code>tanggal_akhir_berlaku</code>) otomatis diabaikan.`
+                : `- ID yang sudah ada akan <b>Diupdate</b> otomatis.<br>- ID yang kosong/baru akan <b>Ditambahkan</b> dengan ID unik.`;
+
             Swal.fire({
                 title: `Impor ${jsonData.length} baris ke ${sheetName}?`,
-                html: `<div class="text-start small">Pastikan header (baris 1) sesuai dengan Template.<br><br><b>Fitur Cerdas Impor:</b><br>- ID yang sudah ada akan <b>Diupdate</b> otomatis.<br>- ID yang kosong/baru akan <b>Ditambahkan</b> dengan ID unik.<br>- Angka <code>0</code> di depan NIS/UID/No HP tetap terjaga.<br>- Kolom kosong otomatis dirapikan tanpa error <code>DATA INCOMPATIBLE</code>.</div>`,
+                html: `<div class="text-start small">Pastikan header (baris 1) sesuai dengan Template.<br><br><b>Fitur Cerdas Impor:</b><br>${ruleHtml}<br>- Angka <code>0</code> di depan NIS/UID/No HP tetap terjaga.<br>- Kolom kosong otomatis dirapikan tanpa error <code>DATA INCOMPATIBLE</code>.</div>`,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonText: '<i class="fa-solid fa-cloud-arrow-up me-1"></i> Upload &amp; Proses',
@@ -4649,7 +4733,7 @@ function renderGenericTable(sheetName, columns, title) {
         ${sholatAgamaInfoBar}
         <div class="inner-card table-viewport-card shadow-sm">
             <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom flex-wrap gap-2 flex-shrink-0">
-                <div><h5 class="mb-0 fw-bold text-dark" style="font-size:0.98rem;">${escapeHtml(title)}</h5><small class="text-muted" style="font-size:0.72rem;">Tabel Database: ${sheetName}</small></div>
+                <div><h5 class="mb-0 fw-bold text-dark" style="font-size:0.98rem;">${escapeHtml(title)}</h5><small class="text-muted" style="font-size:0.72rem;">Tabel Database: ${sheetName}${sheetName === 'Siswa' ? ' (Kunci Utama: NIS)' : ''}</small></div>
                 <div class="d-flex gap-1 flex-wrap">${adminTools} ${addBtnHtml}</div>
             </div>
             ${buildFilterToolbarHtml(sheetName, title)}
@@ -4668,10 +4752,9 @@ function fetchData(sheetName, columns) {
             window.currentTableRawData = res.data || [];
             window.currentSheetHeaders = res.headers;
 
-            // Buang ID pilihan yang sudah tidak ada di database
-            const validIds = new Set(window.currentTableRawData.map(r => String(r.id)));
-            Array.from(window.selectedRowIds).forEach(id => {
-                if (!validIds.has(id)) window.selectedRowIds.delete(id);
+            const validKeys = new Set(window.currentTableRawData.map(r => getRowPk(r, sheetName)));
+            Array.from(window.selectedRowIds).forEach(k => {
+                if (!validKeys.has(k)) window.selectedRowIds.delete(k);
             });
 
             if (sheetName === 'Perpus_Buku') cachedPerpusBooks = res.data || [];
@@ -4709,7 +4792,7 @@ function buildTable(data, columns, sheetName) {
     const startIdx = isShowAll ? 0 : (curPage - 1) * pageSize;
     const endIdx = isShowAll ? totalRows : Math.min(totalRows, startIdx + pageSize);
     const pageRows = data.slice(startIdx, endIdx);
-    window.currentPageRowIds = pageRows.map(r => String(r.id));
+    window.currentPageRowIds = pageRows.map(r => getRowPk(r, sheetName));
 
     let html = `<table class="table table-compact table-hover align-middle mb-0"><thead><tr>`;
     if (isAdmin) {
@@ -4728,11 +4811,11 @@ function buildTable(data, columns, sheetName) {
     } else {
         pageRows.forEach((row, localIdx) => {
             const globalIdx = startIdx + localIdx;
-            const rowIdStr = String(row.id);
-            const isChecked = isAdmin && window.selectedRowIds.has(rowIdStr);
+            const rowKeyStr = getRowPk(row, sheetName);
+            const isChecked = isAdmin && window.selectedRowIds.has(rowKeyStr);
             html += `<tr class="${isChecked ? 'row-selected' : ''}">`;
             if (isAdmin) {
-                html += `<td class="text-center"><input type="checkbox" class="form-check-input row-select-cb" value="${escapeHtml(rowIdStr)}" ${isChecked ? 'checked' : ''} onchange="toggleRowSelect(this)" title="Tandai baris ini"></td>`;
+                html += `<td class="text-center"><input type="checkbox" class="form-check-input row-select-cb" value="${escapeHtml(rowKeyStr)}" ${isChecked ? 'checked' : ''} onchange="toggleRowSelect(this)" title="Tandai baris ini"></td>`;
             }
             html += `<td class="text-center text-muted fw-semibold">${globalIdx + 1}</td>`;
 
@@ -4813,11 +4896,11 @@ function buildTable(data, columns, sheetName) {
                     : '';
                 const isActiveLoan = (sheetName === 'Perpus_Sirkulasi' && !String(row.status || '').toLowerCase().includes('kembali'));
                 const extraLoanBtn = isActiveLoan
-                    ? `<button class="btn btn-light btn-sm shadow-sm text-success border me-1" onclick="aksiCepatSirkulasi('${escapeHtml(rowIdStr)}', 'kembali')" title="Tandai Dikembalikan"><i class="fa-solid fa-check"></i></button>`
+                    ? `<button class="btn btn-light btn-sm shadow-sm text-success border me-1" onclick="aksiCepatSirkulasi('${escapeHtml(rowKeyStr)}', 'kembali')" title="Tandai Dikembalikan"><i class="fa-solid fa-check"></i></button>`
                     : '';
                 const isPendingIzin = (sheetName === 'Izin_Pulang' && !String(row.status_approval || '').toLowerCase().includes('setuju'));
                 const extraApproveIzinBtn = isPendingIzin
-                    ? `<button class="btn btn-light btn-sm shadow-sm text-success border me-1" onclick="aksiCepatApproveIzin('${escapeHtml(rowIdStr)}', ${globalIdx})" title="Setujui Cepat"><i class="fa-solid fa-check"></i></button>`
+                    ? `<button class="btn btn-light btn-sm shadow-sm text-success border me-1" onclick="aksiCepatApproveIzin('${escapeHtml(rowKeyStr)}', ${globalIdx})" title="Setujui Cepat"><i class="fa-solid fa-check"></i></button>`
                     : '';
 
                 html += `<td class="text-center col-aksi" style="white-space:nowrap;">
@@ -4826,7 +4909,7 @@ function buildTable(data, columns, sheetName) {
                     ${extraApproveIzinBtn}
                     <button class="btn btn-light btn-sm shadow-sm text-info border me-1" onclick="previewRowByIndex(${globalIdx}, '${sheetName}')" title="Lihat Detail"><i class="fa-solid fa-eye"></i></button>
                     <button class="btn btn-light btn-sm shadow-sm text-primary border me-1" onclick="editRowByIndex('${sheetName}', '${columns.join(',')}', ${globalIdx})" title="Edit Data"><i class="fa-solid fa-pen-to-square"></i></button>
-                    <button class="btn btn-light btn-sm shadow-sm text-danger border" onclick="hapusData('${sheetName}', '${escapeHtml(rowIdStr)}')" title="Hapus Data"><i class="fa-solid fa-trash-can"></i></button>
+                    <button class="btn btn-light btn-sm shadow-sm text-danger border" onclick="hapusDataByIndex('${sheetName}', ${globalIdx})" title="Hapus Data"><i class="fa-solid fa-trash-can"></i></button>
                 </td>`;
             }
             html += `</tr>`;
@@ -4910,6 +4993,13 @@ window.editRowByIndex = function(sheetName, colsStr, idx) {
     const data = window.currentTableData[idx];
     if (!data) return;
     openModal(sheetName, colsStr, data);
+};
+
+window.hapusDataByIndex = function(sheetName, idx) {
+    const data = window.currentTableData[idx];
+    if (!data) return;
+    const keyVal = getRowPk(data, sheetName);
+    hapusData(sheetName, keyVal);
 };
 
 // -------------------------------------------------------------
@@ -5700,7 +5790,7 @@ function openModal(sheetName, colsStr, data = null) {
     const columns = colsStr.split(',');
     document.getElementById('modalTitle').innerText = data ? `Update Data (${sheetName})` : `New Data (${sheetName})`;
     document.getElementById('formSheetName').value = sheetName;
-    document.getElementById('formId').value = data ? data.id : '';
+    document.getElementById('formId').value = data ? getRowPk(data, sheetName) : '';
 
     const todayStr = getLocalDateStr();
     const plus7Str = getDefaultReturnDate(7);
@@ -5823,6 +5913,7 @@ function openModal(sheetName, colsStr, data = null) {
             else if (col.includes('tahun') || col.includes('jumlah') || col.includes('stok')) type = 'number';
 
             let placeholder = '';
+            if (col === 'nis' && sheetName === 'Siswa') placeholder = 'NIS unik siswa (kunci utama)';
             if (col === 'nis' && sheetName !== 'Siswa') placeholder = 'Scan Kartu Pelajar (UID) atau ketik NIS';
             if ((col === 'nama' || col === 'kelas') && sheetName !== 'Siswa' && sheetName !== 'Users') {
                 placeholder = 'Kosongkan untuk auto-fill via NIS';
@@ -5858,7 +5949,12 @@ function handleFormSubmit(e) {
     let obj = {};
     fd.forEach((v, k) => { obj[k] = v; });
     const sheet = document.getElementById('formSheetName').value;
-    obj.id = document.getElementById('formId').value;
+    const origKey = document.getElementById('formId').value;
+    if (sheet === 'Siswa') {
+        obj._origKey = origKey;
+    } else {
+        obj.id = origKey;
+    }
     panggilBackend('saveData', { sheetName: sheet, formData: obj }).then(res => {
         endLoading();
         if (res.success) {
@@ -5872,14 +5968,14 @@ function handleFormSubmit(e) {
     }).catch(err => { endLoading(); Swal.fire('Error', String(err), 'error'); });
 }
 
-function hapusData(sheetName, id) {
+function hapusData(sheetName, keyVal) {
     Swal.fire({ title: 'Hapus data ini?', text: "Data tidak bisa dikembalikan!", icon: 'warning', showCancelButton: true, confirmButtonColor: '#ef4444', confirmButtonText: 'Ya, Hapus!' }).then((result) => {
         if (result.isConfirmed) {
             startLoading('Menghapus...');
-            panggilBackend('deleteData', { sheetName: sheetName, id: id }).then(res => {
+            panggilBackend('deleteData', { sheetName: sheetName, id: keyVal }).then(res => {
                 endLoading();
                 if(res.success) {
-                    window.selectedRowIds.delete(String(id));
+                    window.selectedRowIds.delete(String(keyVal));
                     Swal.fire('Terhapus', res.message, 'success');
                     fetchData(sheetName, window.currentTableCols);
                 }
